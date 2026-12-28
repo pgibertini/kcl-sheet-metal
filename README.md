@@ -3,6 +3,8 @@
 Fold sheet metal parts in [Zoo Design Studio](https://zoo.dev/design-studio). Describe the walls and the bends once, and get
 the finished part, its flat blank, the table of its bends and every state in between.
 
+![An enclosure in four steps, from its flat blank to the finished part](images/folding.png)
+
 ```kcl
 @settings(defaultLengthUnit = mm, kclVersion = 3.0)
 
@@ -152,3 +154,7 @@ The engine tests build the same parts in Zoo at several folds. Each must be one 
 uvx zoo-mcp auth login
 uv run tests/check_engine.py
 ```
+
+## License
+
+[MIT](LICENSE)
