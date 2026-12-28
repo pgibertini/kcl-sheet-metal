@@ -1,0 +1,61 @@
+// Example: mitered wall, bent profile, jog, roll, tab and cutouts of every shape.
+@settings(defaultLengthUnit = mm, kclVersion = 3.0)
+
+import "sheetmetal.kcl" as sheetMetal
+
+// 0 = flat blank, 1 = finished part
+fold = 1.0
+
+steel = sheetMetal::material(thickness = 1mm, bendRadius = 1mm)
+vents = sheetMetal::slotted(length = 14mm, width = 4mm)
+
+cover = sheetMetal::blank(steel, width = 120mm, height = 80mm)
+  |> sheetMetal::flange(
+       name = "front",
+       side = sheetMetal::Side::Bottom,
+       length = 25mm,
+       startMiter = 20deg,
+       endMiter = 20deg,
+     )
+  |> sheetMetal::contourFlange(
+       name = "wall",
+       side = sheetMetal::Side::Top,
+       lengths = [35mm, 20mm],
+       angles = [90deg, 45deg],
+     )
+  |> sheetMetal::jog(
+       name = "lap",
+       side = sheetMetal::Side::Right,
+       offset = 6mm,
+       length = 18mm,
+     )
+  |> sheetMetal::roll(
+       name = "curl",
+       side = sheetMetal::Side::Left,
+       radius = 8mm,
+       angle = 270deg,
+     )
+  |> sheetMetal::tab(
+       name = "key",
+       on = "lap",
+       side = sheetMetal::Side::Top,
+       offset = 30mm,
+       width = 20mm,
+       length = 6mm,
+     )
+  |> sheetMetal::cutouts(
+       shape = vents,
+       at = [
+         [25mm, 17mm],
+         [45mm, 17mm],
+         [65mm, 17mm],
+         [85mm, 17mm]
+       ],
+       on = "wall1",
+       angle = 60deg,
+     )
+  |> sheetMetal::cutout(shape = sheetMetal::rectangular(width = 40mm, height = 24mm, cornerRadius = 4mm), at = [40mm, 40mm])
+  |> sheetMetal::cutout(shape = sheetMetal::polygonal([[-9mm, -8mm], [9mm, -8mm], [0mm, 10mm]]), at = [90mm, 40mm])
+
+body = sheetMetal::form(cover, fold = fold)
+  |> appearance(color = "#c8ccd0", metalness = 80, roughness = 35)

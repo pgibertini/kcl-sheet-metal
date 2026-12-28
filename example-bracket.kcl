@@ -1,0 +1,35 @@
+// Example: a wall with its own side flange, and two feet bent in opposite directions.
+@settings(defaultLengthUnit = mm, kclVersion = 3.0)
+
+import "sheetmetal.kcl" as sheetMetal
+
+// 0 = flat blank, 1 = finished part
+fold = 1.0
+
+steel = sheetMetal::material(thickness = 1.5mm, bendRadius = 2mm)
+
+bracket = sheetMetal::blank(steel, width = 90mm, height = 60mm)
+  |> sheetMetal::flange(name = "wall", side = sheetMetal::Side::Top, length = 40mm)
+  |> sheetMetal::flange(
+       name = "ear",
+       on = "wall",
+       side = sheetMetal::Side::Right,
+       length = 15mm,
+     )
+  |> sheetMetal::flange(
+       name = "footA",
+       side = sheetMetal::Side::Bottom,
+       length = 15mm,
+       angle = 60deg,
+       endGap = 55mm,
+     )
+  |> sheetMetal::flange(
+       name = "footB",
+       side = sheetMetal::Side::Bottom,
+       length = 15mm,
+       angle = -120deg,
+       startGap = 55mm,
+     )
+
+body = sheetMetal::form(bracket, fold = fold)
+  |> appearance(color = "#c8ccd0", metalness = 80, roughness = 35)

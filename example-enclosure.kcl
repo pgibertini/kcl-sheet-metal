@@ -1,0 +1,90 @@
+// Example: an electronics enclosure dimensioned on its outside, with a vent, screw holes and closed corners.
+@settings(defaultLengthUnit = mm, kclVersion = 3.0)
+
+import "sheetmetal.kcl" as sheetMetal
+
+// 0 = flat blank, 1 = finished part
+fold = 1.0
+
+// Outside dimensions
+width = 140mm
+depth = 90mm
+height = 35mm
+
+aluminum = sheetMetal::material(thickness = 1.5mm, bendRadius = 1.5mm, kFactor = 0.42)
+
+// The floor stops where the bends start, and the walls that carry a lip leave room for its bend.
+setback = sheetMetal::outsideSetback(aluminum, angle = 90deg, bendRadius = 1.5mm)
+floorWidth = width - (2 * setback)
+floorDepth = depth - (2 * setback)
+
+enclosure = sheetMetal::blank(
+  aluminum,
+  width = floorWidth,
+  height = floorDepth,
+  name = "floor",
+)
+  |> sheetMetal::flange(
+       name = "front",
+       side = sheetMetal::Side::Bottom,
+       on = "floor",
+       outsideLength = height - setback,
+     )
+  |> sheetMetal::flange(
+       name = "back",
+       side = sheetMetal::Side::Top,
+       on = "floor",
+       outsideLength = height - setback,
+     )
+  // The side walls extend past the floor, to meet the front and the back.
+  |> sheetMetal::flange(
+       name = "right",
+       side = sheetMetal::Side::Right,
+       on = "floor",
+       outsideLength = height,
+       startGap = -1.4mm,
+       endGap = -1.4mm,
+     )
+  |> sheetMetal::flange(
+       name = "left",
+       side = sheetMetal::Side::Left,
+       on = "floor",
+       outsideLength = height,
+       startGap = -1.4mm,
+       endGap = -1.4mm,
+     )
+  // Lips for the screws of the lid
+  |> sheetMetal::flange(
+       name = "frontLip",
+       side = sheetMetal::Side::Top,
+       on = "front",
+       outsideLength = 14mm,
+       startGap = 12mm,
+       endGap = 12mm,
+     )
+  |> sheetMetal::flange(
+       name = "backLip",
+       side = sheetMetal::Side::Top,
+       on = "back",
+       outsideLength = 14mm,
+       startGap = 12mm,
+       endGap = 12mm,
+     )
+  |> sheetMetal::cutouts(shape = sheetMetal::circular(diameter = 3.4mm), at = [[12mm, 6mm], [floorWidth - 36mm, 6mm]], on = "frontLip")
+  |> sheetMetal::cutouts(shape = sheetMetal::circular(diameter = 3.4mm), at = [[12mm, 6mm], [floorWidth - 36mm, 6mm]], on = "backLip")
+  // Air and cables
+  |> sheetMetal::cutouts(
+       shape = sheetMetal::slotted(length = 14mm, width = 3mm),
+       at = sheetMetal::grid(
+         center = [floorDepth / 2, 16mm],
+         columns = 7,
+         rows = 1,
+         spacing = [8mm, 0mm],
+       ),
+       on = "right",
+       angle = 90deg,
+     )
+  |> sheetMetal::cutout(shape = sheetMetal::rectangular(width = 30mm, height = 12mm, cornerRadius = 2mm), at = [40mm, 16mm], on = "back")
+
+body = sheetMetal::form(enclosure, fold = fold)
+  |> appearance(color = "#c8ccd0", metalness = 80, roughness = 35)

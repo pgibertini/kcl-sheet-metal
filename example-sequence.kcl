@@ -1,0 +1,30 @@
+// Example: a gutter bent one bend after another, as on a press brake.
+@settings(defaultLengthUnit = mm, kclVersion = 3.0)
+
+import "sheetmetal.kcl" as sheetMetal
+
+steel = sheetMetal::material(thickness = 1mm, bendRadius = 1.5mm)
+
+gutter = sheetMetal::blank(steel, width = 60mm, height = 30mm)
+  |> sheetMetal::contourFlange(
+       name = "wall",
+       side = sheetMetal::Side::Top,
+       lengths = [25mm, 30mm, 10mm],
+       angles = [90deg, -90deg, -60deg],
+     )
+  |> sheetMetal::hem(
+       name = "rim",
+       side = sheetMetal::Side::Bottom,
+       length = 6mm,
+       opening = 1mm,
+     )
+
+// One stage for each finished bend, from the flat blank to the finished part
+stages = map(
+  [0..4],
+  f = fn(@i) {
+    return sheetMetal::form(gutter, fold = i / 4, inSequence = true)
+      |> translate(x = i * 80mm, global = true)
+      |> appearance(color = "#c8ccd0", metalness = 80, roughness = 35)
+  },
+)

@@ -1,0 +1,36 @@
+// Example: a hemmed tray that folds from its flat blank with one slider.
+@settings(defaultLengthUnit = mm, kclVersion = 3.0)
+
+import "sheetmetal.kcl" as sheetMetal
+
+// 0 = flat blank, 1 = finished part
+fold = 1.0
+
+steel = sheetMetal::material(thickness = 1mm, bendRadius = 1mm)
+
+tray = sheetMetal::blank(steel, width = 80mm, height = 50mm)
+  |> sheetMetal::flange(name = "front", side = sheetMetal::Side::Bottom, length = 20mm)
+  |> sheetMetal::flange(name = "right", side = sheetMetal::Side::Right, length = 20mm)
+  |> sheetMetal::flange(name = "back", side = sheetMetal::Side::Top, length = 20mm)
+  |> sheetMetal::flange(name = "left", side = sheetMetal::Side::Left, length = 20mm)
+  |> sheetMetal::hem(
+       name = "rim",
+       on = "front",
+       side = sheetMetal::Side::Top,
+       length = 6mm,
+       opening = 1mm,
+     )
+  |> sheetMetal::flange(
+       name = "tab",
+       on = "back",
+       side = sheetMetal::Side::Top,
+       length = 10mm,
+       angle = -90deg,
+       startGap = 25mm,
+       endGap = 25mm,
+     )
+  |> sheetMetal::cutout(on = "right", at = [25mm, 10mm], shape = sheetMetal::circular(diameter = 6mm))
+  |> sheetMetal::cutout(at = [40mm, 25mm], shape = sheetMetal::circular(diameter = 12mm))
+
+body = sheetMetal::form(tray, fold = fold)
+  |> appearance(color = "#c8ccd0", metalness = 80, roughness = 35)

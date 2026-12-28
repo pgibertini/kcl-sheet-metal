@@ -1,0 +1,6 @@
+/// Entry point for projects that keep this repository in a subfolder.
+///
+/// `import "kcl-sheet-metal/main.kcl" as sheetMetal`
+@settings(defaultLengthUnit = mm, kclVersion = 3.0)
+
+export import * from "sheetmetal.kcl"

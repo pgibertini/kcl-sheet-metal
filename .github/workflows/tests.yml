@@ -1,0 +1,17 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uvx ruff check . && uvx ruff format --check .
+      - run: uvx --python 3.13 --with zoo-kcl==0.3.202 --with ezdxf --with pytest-xdist pytest -n auto
