@@ -3,6 +3,8 @@
 Fold sheet metal parts in [Zoo Design Studio](https://zoo.dev/design-studio). Describe the walls and the bends once, and get
 the finished part, its flat blank, the table of its bends and every state in between.
 
+![An enclosure in four steps, from its flat blank to the finished part](images/folding.png)
+
 ```kcl
 @settings(defaultLengthUnit = mm, kclVersion = 3.0)
 
@@ -132,6 +134,11 @@ Ask your shop for its K-factor before you cut: the default of 0.44 is a common a
 They follow the general guidelines of [Protolabs](https://www.protolabs.com/services/sheet-metal-fabrication/design-guidelines/)
 and [Xometry](https://xometry.pro/en/articles/sheet-metal-bending-design-tips/). Your shop may ask for more.
 
+## Large models
+
+`form` checks the flat blank of a part each time it folds it, which costs about as much as the folding. When a model already
+draws `flatPattern` elsewhere, skip the repeated check with `material(..., isChecked = false)`.
+
 ## Limits
 
 - No lofted or conical bends, no embossing, no cutout across a bend.
@@ -152,3 +159,7 @@ The engine tests build the same parts in Zoo at several folds. Each must be one 
 uvx zoo-mcp auth login
 uv run tests/check_engine.py
 ```
+
+## License
+
+[MIT](LICENSE)

@@ -30,6 +30,7 @@ fn pointInMillimeters(@point: Point2d): [number(mm); 2] {
 ///
 /// `kFactor` is the position of the neutral fiber as a share of the thickness, from 0 to 0.5.
 /// `relief` removes material where bends end, so the sheet does not tear.
+/// Folding a part first checks its flat pattern. `isChecked = false` skips this for a model that already draws the pattern.
 /// ```kcl
 /// aluminum = sheetMetal::material(thickness = 2mm, bendRadius = 3mm, kFactor = 0.42)
 /// sheetMetal::blank(aluminum, width = 80mm, height = 50mm)
@@ -37,7 +38,7 @@ fn pointInMillimeters(@point: Point2d): [number(mm); 2] {
 ///   |> sheetMetal::form()
 /// ```
 @(feature_tree = false)
-export fn material(thickness: number(Length), bendRadius: number(Length), kFactor?: number(_) = 0.44, relief?: bool = true) {
+export fn material(thickness: number(Length), bendRadius: number(Length), kFactor?: number(_) = 0.44, relief?: bool = true, isChecked?: bool = true) {
   assert(thickness, isGreaterThan = 0mm, error = "Thickness must be greater than 0")
   assert(bendRadius, isGreaterThan = 0mm, error = "Bend radius must be greater than 0")
   assert(
@@ -50,7 +51,8 @@ export fn material(thickness: number(Length), bendRadius: number(Length), kFacto
     thickness = inMillimeters(thickness),
     bendRadius = inMillimeters(bendRadius),
     kFactor = kFactor,
-    relief = relief
+    relief = relief,
+    isChecked = isChecked
   }
 }
 
@@ -2916,7 +2918,11 @@ export fn form(@sheet, fold?: number(_) = 1, inSequence?: bool = false): Solid {
     extrude(flatPattern(sheet), length = -sheet.material.thickness)
   } else {
     // A part that cannot be cut from one sheet is refused at every fold.
-    flatProfile(sheet)
+    if sheet.material.isChecked {
+      flatProfile(sheet)
+    } else {
+      0
+    }
     if isPyramid {
       foldedPyramid(sheet, fold = fold)
     } else {
