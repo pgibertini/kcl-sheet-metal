@@ -71,6 +71,16 @@ def test_part_that_cannot_be_made_is_refused(tmp_path, name):
     assert message in refusal(tmp_path, parts.program(part))
 
 
+def test_unchecked_material_folds_but_still_refuses_the_flat_pattern(tmp_path):
+    part, message = parts.REFUSED["walls that need the same metal"]
+    unchecked = part.replace(
+        "(steel, width", "(sheetMetal::material(thickness = 1mm, bendRadius = 1mm, isChecked = false), width"
+    )
+    assert unchecked != part
+    assert execute(project(tmp_path, parts.program(unchecked))) == []
+    assert message in refusal(tmp_path, parts.program(unchecked) + "flat = sheetMetal::flatPattern(part)\n")
+
+
 def test_pyramid_does_not_fold_in_sequence(tmp_path):
     assert "close together" in refusal(tmp_path, parts.program(parts.PYRAMID, in_sequence=True))
 
