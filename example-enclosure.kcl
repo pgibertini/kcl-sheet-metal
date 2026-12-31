@@ -1,5 +1,7 @@
 // Example: an electronics enclosure dimensioned on its outside, with a vent, screw holes and closed corners.
 @settings(defaultLengthUnit = mm, kclVersion = 3.0)
+// The flat profiles use the older sketch functions, for speed.
+@diagnostics(allow = [deprecated])
 
 import "sheetmetal.kcl" as sheetMetal
 

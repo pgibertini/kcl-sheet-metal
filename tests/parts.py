@@ -7,6 +7,7 @@ from math import acos, cos, pi, radians, sin, sqrt, tan
 LIBRARY = pathlib.Path(__file__).parent.parent / "sheetmetal.kcl"
 
 HEADER = """@settings(defaultLengthUnit = mm, kclVersion = 3.0)
+@diagnostics(allow = [deprecated])
 import "sheetmetal.kcl" as sheetMetal
 steel = sheetMetal::material(thickness = {thickness}mm, bendRadius = {radius}mm)
 """
