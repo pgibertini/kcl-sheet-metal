@@ -1,5 +1,7 @@
 // Example: mitered wall, bent profile, jog, roll, tab and cutouts of every shape.
 @settings(defaultLengthUnit = mm, kclVersion = 3.0)
+// The flat profiles use the older sketch functions, for speed.
+@diagnostics(allow = [deprecated])
 
 import "sheetmetal.kcl" as sheetMetal
 

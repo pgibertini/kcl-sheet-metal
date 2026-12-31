@@ -2,6 +2,7 @@
 ///
 /// Start from a `blank`, add walls and cutouts, then build the part with `form`.
 /// The same description gives the flat blank, the finished part and every state in between.
+// Profiles are drawn with `startProfile`, faster than a `sketch` block for a plate with many holes.
 @settings(defaultLengthUnit = mm, kclVersion = 3.0)
 
 /// Side of a panel, seen from its inside face. The bend of a flange is on its `Bottom` side.
@@ -15,10 +16,22 @@ export type Side {
 // Describing a part
 
 // Dimensions come in any unit, and everything inside the library is in millimeters and degrees.
+@(feature_tree = false)
 fn inMillimeters(@value: number(Length)): number(mm) {
   return units::toMillimeters(value)
 }
 
+// Like the standard `count`, which writes one step of the history for each element
+@(feature_tree = false)
+fn countOf(@list: [any]): number {
+@(feature_tree = false)
+  fn next(@one, accum) {
+    return accum + 1
+  }
+  return reduce(list, initial = 0, f = next)
+}
+
+@(feature_tree = false)
 fn pointInMillimeters(@point: Point2d): [number(mm); 2] {
   return [
     inMillimeters(point[0]),
@@ -120,6 +133,7 @@ export fn bendDeduction(@material, angle: number(Angle), bendRadius: number(Leng
 /// sheetMetal::blank(steel, width = 80mm, height = 50mm)
 ///   |> sheetMetal::form()
 /// ```
+@(feature_tree = false)
 export fn blank(@material, width: number(Length), height: number(Length), name?: string = "base", startMiter?: number(Angle) = 0deg, endMiter?: number(Angle) = 0deg) {
   flatWidth = inMillimeters(width)
   flatHeight = inMillimeters(height)
@@ -150,26 +164,27 @@ export fn blank(@material, width: number(Length), height: number(Length), name?:
   }
 }
 
+@(feature_tree = false)
 fn findPanel(@panels, name) {
-  return reduce(
-    [0 ..< count(panels)],
-    initial = -1,
-    f = fn(@i, accum) {
-      return if panels[i].name == name {
-        i
-      } else {
-        accum
-      }
-    },
-  )
+@(feature_tree = false)
+  fn next(@i, accum) {
+    return if panels[i].name == name {
+      i
+    } else {
+      accum
+    }
+  }
+  return reduce([0 ..< countOf(panels)], initial = -1, f = next)
 }
 
+@(feature_tree = false)
 fn requirePanel(@panels, name) {
   index = findPanel(panels, name = name)
   assert(index, isGreaterThanOrEqual = 0, error = "No panel has this name")
   return index
 }
 
+@(feature_tree = false)
 fn requireRange(@value, from, to, error) {
   assert(
     value,
@@ -180,6 +195,7 @@ fn requireRange(@value, from, to, error) {
   return value
 }
 
+@(feature_tree = false)
 fn sideLength(@panel, side) {
   return if side == Side::Bottom | side == Side::Top {
     panel.width
@@ -189,6 +205,7 @@ fn sideLength(@panel, side) {
 }
 
 // Every panel after the blank comes from here, so the rules they share are checked once.
+@(feature_tree = false)
 fn addPanel(@sheet, name, side, on, panel) {
   parent = requirePanel(sheet.panels, name = on)
   host = sheet.panels[parent]
@@ -227,6 +244,7 @@ fn addPanel(@sheet, name, side, on, panel) {
 }
 
 // A gap is 0, or leaves room for a relief. A negative one extends the wall to close a corner.
+@(feature_tree = false)
 fn checkGap(@gap, material) {
   extent = inMillimeters(gap)
   smallest = if material.relief {
@@ -240,6 +258,7 @@ fn checkGap(@gap, material) {
 }
 
 // A bend radius of 0 stands for the one of the material.
+@(feature_tree = false)
 fn radiusOf(@bendRadius, material) {
   assert(bendRadius, isGreaterThanOrEqual = 0mm, error = "Bend radius must not be negative")
   return if bendRadius > 0mm {
@@ -249,6 +268,7 @@ fn radiusOf(@bendRadius, material) {
   }
 }
 
+@(feature_tree = false)
 fn addBend(@sheet, name, side, on, length, angle, bendRadius, startGap, endGap, startMiter, endMiter) {
   miterMessage = "Miter angles must be between -45 and 45 degrees"
   return addPanel(
@@ -279,6 +299,7 @@ fn addBend(@sheet, name, side, on, length, angle, bendRadius, startGap, endGap, 
   )
 }
 
+@(feature_tree = false)
 fn checkFlange(@sheet, length, angle) {
   flatLength = inMillimeters(length)
   assert(flatLength, isGreaterThanOrEqual = 4 * sheet.material.thickness, error = "Flange is too short to bend: use at least 4 x thickness")
@@ -314,6 +335,7 @@ fn checkFlange(@sheet, length, angle) {
 ///      )
 ///   |> sheetMetal::form()
 /// ```
+@(feature_tree = false)
 export fn flange(@sheet, name: string, side: Side, length?: number(Length) = 0mm, outsideLength?: number(Length) = 0mm, on?: string = "base", angle?: number(Angle) = 90deg, bendRadius?: number(Length) = 0mm, startGap?: number(Length) = 0mm, endGap?: number(Length) = 0mm, startMiter?: number(Angle) = 0deg, endMiter?: number(Angle) = 0deg) {
   assertIs(min([length, outsideLength]) == 0mm & max([length, outsideLength]) > 0mm, error = "Give either length or outsideLength")
   flatLength = if outsideLength == 0mm {
@@ -343,6 +365,7 @@ export fn flange(@sheet, name: string, side: Side, length?: number(Length) = 0mm
 ///   |> sheetMetal::hem(name = "rim", side = sheetMetal::Side::Top, length = 6mm, opening = 1mm)
 ///   |> sheetMetal::form()
 /// ```
+@(feature_tree = false)
 export fn hem(@sheet, name: string, side: Side, length: number(Length), opening: number(Length), on?: string = "base", startGap?: number(Length) = 0mm, endGap?: number(Length) = 0mm, startMiter?: number(Angle) = 0deg, endMiter?: number(Angle) = 0deg) {
   assert(opening, isGreaterThan = 0mm, error = "Hem opening must be greater than 0")
   return addBend(
@@ -376,44 +399,43 @@ export fn hem(@sheet, name: string, side: Side, length: number(Length), opening:
 ///      )
 ///   |> sheetMetal::form()
 /// ```
+@(feature_tree = false)
 export fn contourFlange(@sheet, name: string, side: Side, lengths: [number(Length); 1+], angles: [number(Angle); 1+], on?: string = "base", bendRadius?: number(Length) = 0mm, startGap?: number(Length) = 0mm, endGap?: number(Length) = 0mm) {
-  assert(count(lengths), isEqualTo = count(angles), error = "Give one angle for each length")
-  return reduce(
-    [0 ..< count(lengths)],
-    initial = sheet,
-    f = fn(@i, accum) {
-      isFirst = i == 0
-      return addBend(
-        accum,
-        name = name + string::toString(i + 1),
-        side =         if isFirst {
-          side
-        } else {
-          Side::Top
-        },
-        on =         if isFirst {
-          on
-        } else {
-          name + string::toString(i)
-        },
-        length = checkFlange(accum, length = lengths[i], angle = angles[i]),
-        angle = angles[i],
-        bendRadius = bendRadius,
-        startGap =         if isFirst {
-          startGap
-        } else {
-          0mm
-        },
-        endGap =         if isFirst {
-          endGap
-        } else {
-          0mm
-        },
-        startMiter = 0deg,
-        endMiter = 0deg,
-      )
-    },
-  )
+  assert(countOf(lengths), isEqualTo = countOf(angles), error = "Give one angle for each length")
+@(feature_tree = false)
+  fn next(@i, accum) {
+    isFirst = i == 0
+    return addBend(
+      accum,
+      name = name + string::toString(i + 1),
+      side =       if isFirst {
+        side
+      } else {
+        Side::Top
+      },
+      on =       if isFirst {
+        on
+      } else {
+        name + string::toString(i)
+      },
+      length = checkFlange(accum, length = lengths[i], angle = angles[i]),
+      angle = angles[i],
+      bendRadius = bendRadius,
+      startGap =       if isFirst {
+        startGap
+      } else {
+        0mm
+      },
+      endGap =       if isFirst {
+        endGap
+      } else {
+        0mm
+      },
+      startMiter = 0deg,
+      endMiter = 0deg,
+    )
+  }
+  return reduce([0 ..< countOf(lengths)], initial = sheet, f = next)
 }
 
 /// Step the sheet sideways by `offset` with two opposite bends, then continue parallel for `length`.
@@ -426,6 +448,7 @@ export fn contourFlange(@sheet, name: string, side: Side, lengths: [number(Lengt
 ///   |> sheetMetal::jog(name = "lap", side = sheetMetal::Side::Right, offset = 4mm, length = 15mm)
 ///   |> sheetMetal::form()
 /// ```
+@(feature_tree = false)
 export fn jog(@sheet, name: string, side: Side, offset: number(Length), length: number(Length), on?: string = "base", angle?: number(Angle) = 90deg, bendRadius?: number(Length) = 0mm) {
   requireRange(
     units::toDegrees(angle),
@@ -441,6 +464,7 @@ export fn jog(@sheet, name: string, side: Side, offset: number(Length), length: 
   }
   stepLength = (abs(inMillimeters(offset)) - ((2 * radius + sheet.material.thickness) * (1 - cos(angle)))) / sin(angle)
   assert(stepLength, isGreaterThanOrEqual = sheet.material.thickness, error = "Jog offset is too small for its bend radius")
+@(feature_tree = false)
   fn bendTo(@accum, name, side, on, length, angle) {
     return addBend(
       accum,
@@ -483,6 +507,7 @@ export fn jog(@sheet, name: string, side: Side, offset: number(Length), length: 
 ///   |> sheetMetal::roll(name = "knuckle", side = sheetMetal::Side::Left, radius = 5mm, angle = 270deg)
 ///   |> sheetMetal::form()
 /// ```
+@(feature_tree = false)
 export fn roll(@sheet, name: string, side: Side, radius: number(Length), angle: number(Angle), length?: number(Length) = 0mm, on?: string = "base") {
   assert(inMillimeters(radius), isGreaterThanOrEqual = 5 * sheet.material.thickness, error = "Roll radius is too small: use a flange, or at least 5 x thickness")
   assert(
@@ -516,6 +541,7 @@ export fn roll(@sheet, name: string, side: Side, radius: number(Length), angle: 
 ///   |> sheetMetal::tab(name = "key", side = sheetMetal::Side::Right, offset = 20mm, width = 10mm, length = 4mm)
 ///   |> sheetMetal::form()
 /// ```
+@(feature_tree = false)
 export fn tab(@sheet, name: string, side: Side, offset: number(Length), width: number(Length), length: number(Length), on?: string = "base") {
   tabWidth = inMillimeters(width)
   tabOffset = inMillimeters(offset)
@@ -546,15 +572,18 @@ export fn tab(@sheet, name: string, side: Side, offset: number(Length), width: n
 // Crossings between outlines
 
 
+@(feature_tree = false)
 fn turnOf(@a, b, c): number(_) {
   return ((b[0] - a[0]) * (c[1] - a[1]) - ((b[1] - a[1]) * (c[0] - a[0]))): number(_)
 }
 
 // Whether two edges cross or touch, from the side of each edge where the ends of the other one are.
+@(feature_tree = false)
 fn isCrossing(@a, b, c, d) {
   return turnOf(a, b = b, c = c) * turnOf(a, b = b, c = d) <= 0 & turnOf(c, b = d, c = a) * turnOf(c, b = d, c = b) <= 0
 }
 
+@(feature_tree = false)
 fn distanceToEdge(@point, a, b): number(mm) {
   along = [b[0] - a[0], b[1] - a[1]]
   square = ((along[0] * along[0] + along[1] * along[1]) / 1mm / 1mm): number(_)
@@ -575,6 +604,7 @@ fn distanceToEdge(@point, a, b): number(mm) {
 }
 
 // Whether two edges come closer than `reach`
+@(feature_tree = false)
 fn isNear(@a, b, c, d, reach) {
   return if reach == 0mm {
     isCrossing(
@@ -601,132 +631,125 @@ fn isNear(@a, b, c, d, reach) {
 }
 
 // Corners of the box around each edge of a closed outline
+@(feature_tree = false)
 fn edgeBoxes(@points) {
-  total = count(points)
-  return map(
-    [0..<total],
-    f = fn(@i) {
-      a = points[i]
-      b = points[      rem(i + 1, divisor = total)]
-      return [
-        min([a[0], b[0]]),
-        min([a[1], b[1]]),
-        max([a[0], b[0]]),
-        max([a[1], b[1]])
-      ]
-    },
-  )
+  total = countOf(points)
+@(feature_tree = false)
+  fn each(@i) {
+    a = points[i]
+    b = points[    rem(i + 1, divisor = total)]
+    return [
+      min([a[0], b[0]]),
+      min([a[1], b[1]]),
+      max([a[0], b[0]]),
+      max([a[1], b[1]])
+    ]
+  }
+  return map([0..<total], f = each)
 }
 
 // How many times an outline crosses or touches itself
+@(feature_tree = false)
 fn selfCrossings(@points) {
-  total = count(points)
+  total = countOf(points)
   boxes = edgeBoxes(points)
-  return reduce(
-    [0 ..< total - 2],
-    initial = 0,
-    f = fn(@i, accum) {
-      box = boxes[i]
-      // The last edge touches the first one.
-      last = if i == 0 {
-        total - 1
-      } else {
-        total
-      }
-      return reduce(
-        [i + 2 ..< last],
-        initial = accum,
-        f = fn(@k, accum) {
-          other = boxes[k]
-          return if box[2] < other[0] | other[2] < box[0] | box[3] < other[1] | other[3] < box[1] {
-            accum
-          } else if           isCrossing(
-            points[i],
-            b = points[i + 1],
-            c = points[k],
-            d = points[rem(k + 1, divisor = total)],
-          ) {
-            accum + 1
-          } else {
-            accum
-          }
-        },
-      )
-    },
-  )
-}
-
-// Twice the area of an outline, positive when it is counterclockwise
-fn doubleArea(@points): number(_) {
-  total = count(points)
-  return reduce(
-    [0..<total],
-    initial = 0: number(_),
-    f = fn(@i, accum) {
-      next = points[      rem(i + 1, divisor = total)]
-      return accum + ((points[i][0] * next[1] - (points[i][1] * next[0])) / 1mm / 1mm): number(_)
-    },
-  )
-}
-
-// Whether a ray from a point to the right crosses an outline an odd number of times
-fn isInside(@point, outline) {
-  total = count(outline)
-  return reduce(
-    [0..<total],
-    initial = false,
-    f = fn(@i, accum) {
-      a = outline[i]
-      b = outline[      rem(i + 1, divisor = total)]
-      isSpanned = a[1] > point[1] & b[1] <= point[1] | b[1] > point[1] & a[1] <= point[1]
-      return if isSpanned {
-        crossing = a[0] + (b[0] - a[0]) * ((point[1] - a[1]) / (b[1] - a[1]))
-        if crossing > point[0] {
-          !accum
-        } else {
-          accum
-        }
+@(feature_tree = false)
+  fn next(@i, accum) {
+    box = boxes[i]
+    // The last edge touches the first one.
+    last = if i == 0 {
+      total - 1
+    } else {
+      total
+    }
+@(feature_tree = false)
+    fn crossesOther(@k, accum) {
+      other = boxes[k]
+      return if box[2] < other[0] | other[2] < box[0] | box[3] < other[1] | other[3] < box[1] {
+        accum
+      } else if       isCrossing(
+        points[i],
+        b = points[i + 1],
+        c = points[k],
+        d = points[rem(k + 1, divisor = total)],
+      ) {
+        accum + 1
       } else {
         accum
       }
-    },
-  )
+    }
+    return reduce([i + 2 ..< last], initial = accum, f = crossesOther)
+  }
+  return reduce([0 ..< total - 2], initial = 0, f = next)
+}
+
+// Twice the area of an outline, positive when it is counterclockwise
+@(feature_tree = false)
+fn doubleArea(@points): number(_) {
+  total = countOf(points)
+@(feature_tree = false)
+  fn addCorner(@i, accum) {
+    next = points[    rem(i + 1, divisor = total)]
+    return accum + ((points[i][0] * next[1] - (points[i][1] * next[0])) / 1mm / 1mm): number(_)
+  }
+  return reduce([0..<total], initial = 0: number(_), f = addCorner)
+}
+
+// Whether a ray from a point to the right crosses an outline an odd number of times
+@(feature_tree = false)
+fn isInside(@point, outline) {
+  total = countOf(outline)
+@(feature_tree = false)
+  fn next(@i, accum) {
+    a = outline[i]
+    b = outline[    rem(i + 1, divisor = total)]
+    isSpanned = a[1] > point[1] & b[1] <= point[1] | b[1] > point[1] & a[1] <= point[1]
+    return if isSpanned {
+      crossing = a[0] + (b[0] - a[0]) * ((point[1] - a[1]) / (b[1] - a[1]))
+      if crossing > point[0] {
+        !accum
+      } else {
+        accum
+      }
+    } else {
+      accum
+    }
+  }
+  return reduce([0..<total], initial = false, f = next)
 }
 
 // Whether the edges of two outlines come closer than `reach`
+@(feature_tree = false)
 fn isTouching(@one, other, reach) {
   boxes = edgeBoxes(one)
   others = edgeBoxes(other)
-  return reduce(
-    [0 ..< count(one)],
-    initial = false,
-    f = fn(@i, accum) {
-      box = boxes[i]
-      return reduce(
-        [0 ..< count(other)],
-        initial = accum,
-        f = fn(@k, accum) {
-          next = others[k]
-          return if accum | box[2] + reach < next[0] | next[2] + reach < box[0] | box[3] + reach < next[1] | next[3] + reach < box[1] {
-            accum
-          } else {
-            isNear(
-              one[i],
-              b = one[rem(i + 1, divisor = count(one))],
-              c = other[k],
-              d = other[rem(k + 1, divisor = count(other))],
-              reach = reach,
-            )
-          }
-        },
-      )
-    },
-  )
+@(feature_tree = false)
+  fn touchesAny(@i, accum) {
+    box = boxes[i]
+@(feature_tree = false)
+    fn touchesOther(@k, accum) {
+      next = others[k]
+      return if accum | box[2] + reach < next[0] | next[2] + reach < box[0] | box[3] + reach < next[1] | next[3] + reach < box[1] {
+        accum
+      } else {
+        isNear(
+          one[i],
+          b = one[rem(i + 1, divisor = countOf(one))],
+          c = other[k],
+          d = other[rem(k + 1, divisor = countOf(other))],
+          reach = reach,
+        )
+      }
+    }
+    return reduce([0 ..< countOf(other)], initial = accum, f = touchesOther)
+  }
+  return reduce([0 ..< countOf(one)], initial = false, f = touchesAny)
 }
 
 // Shapes of a cutout
 
 // Every shape is a convex outline of corners, grown outwards by `radius`, or a plain polygon.
+@(feature_tree = false)
 fn shapeOf(@corners, radius, smallest) {
   return {
     corners = corners,
@@ -806,28 +829,16 @@ export fn slotted(length: number(Length), width: number(Length)) {
 @(feature_tree = false)
 export fn polygonal(@points: [[number(Length); 2]; 3+]) {
   corners = map(points, f = pointInMillimeters)
-  spanX = max(map(
-    corners,
-    f = fn(@p) {
-      return p[0]
-    },
-  )) - min(map(
-    corners,
-    f = fn(@p) {
-      return p[0]
-    },
-  ))
-  spanY = max(map(
-    corners,
-    f = fn(@p) {
-      return p[1]
-    },
-  )) - min(map(
-    corners,
-    f = fn(@p) {
-      return p[1]
-    },
-  ))
+@(feature_tree = false)
+  fn acrossOf(@p) {
+    return p[0]
+  }
+  spanX = max(map(corners, f = acrossOf)) - min(map(corners, f = acrossOf))
+@(feature_tree = false)
+  fn upOf(@p) {
+    return p[1]
+  }
+  spanY = max(map(corners, f = upOf)) - min(map(corners, f = upOf))
   assert(selfCrossings(corners), isEqualTo = 0, error = "Edges of the opening cross each other")
   assert(doubleArea(corners), isGreaterThan = 0, error = "Points must turn counterclockwise")
   return shapeOf(corners, radius = 0mm, smallest = min([spanX, spanY]))
@@ -862,17 +873,16 @@ export fn grid(center: Point2d, columns: number(_), rows: number(_), spacing: [n
   middle = pointInMillimeters(center)
   step = pointInMillimeters(spacing)
   assert(min([columns, rows]), isGreaterThanOrEqual = 1, error = "A grid needs at least one row and one column")
-  return map(
-    [0 ..< columns * rows],
-    f = fn(@i) {
-      column = rem(i, divisor = columns)
-      row = (i - column) / columns
-      return [
-        (middle[0] + (column - ((columns - 1) / 2)) * step[0]): mm,
-        (middle[1] + (row - ((rows - 1) / 2)) * step[1]): mm
-      ]
-    },
-  )
+@(feature_tree = false)
+  fn each(@i) {
+    column = rem(i, divisor = columns)
+    row = (i - column) / columns
+    return [
+      (middle[0] + (column - ((columns - 1) / 2)) * step[0]): mm,
+      (middle[1] + (row - ((rows - 1) / 2)) * step[1]): mm
+    ]
+  }
+  return map([0 ..< columns * rows], f = each)
 }
 
 /// Cut the same shape at several places of one panel.
@@ -885,44 +895,39 @@ export fn grid(center: Point2d, columns: number(_), rows: number(_), spacing: [n
 ///      )
 ///   |> sheetMetal::form()
 /// ```
+@(feature_tree = false)
 export fn cutouts(@sheet, shape, at: [[number(Length); 2]; 1+], on?: string = "base", angle?: number(Angle) = 0deg) {
   assert(shape.smallest, isGreaterThanOrEqual = sheet.material.thickness, error = "Cutout is too small to punch: use at least the thickness")
   panel = requirePanel(sheet.panels, name = on)
   assertIs(!sheet.panels[panel].isTab, error = "A tab cannot carry a cutout")
-  turned = map(
-    shape.corners,
-    f = fn(@corner) {
+@(feature_tree = false)
+  fn eachCorner(@corner) {
+    return [
+      (corner[0] * cos(angle) - (corner[1] * sin(angle))): mm,
+      (corner[0] * sin(angle) + corner[1] * cos(angle)): mm
+    ]
+  }
+  turned = map(shape.corners, f = eachCorner)
+@(feature_tree = false)
+  fn eachPlace(@place) {
+@(feature_tree = false)
+    fn movedCorner(@corner) {
       return [
-        (corner[0] * cos(angle) - (corner[1] * sin(angle))): mm,
-        (corner[0] * sin(angle) + corner[1] * cos(angle)): mm
+        corner[0] + place[0],
+        corner[1] + place[1]
       ]
-    },
-  )
+    }
+    return {
+      panel = panel,
+      radius = shape.radius,
+      corners = map(turned, f = movedCorner)
+    }
+  }
   return {
     material = sheet.material,
     panels = sheet.panels,
     pyramids = sheet.pyramids,
-    cutouts = concat(
-      sheet.cutouts,
-      items = map(
-        map(at, f = pointInMillimeters),
-        f = fn(@place) {
-          return {
-            panel = panel,
-            radius = shape.radius,
-            corners = map(
-              turned,
-              f = fn(@corner) {
-                return [
-                  corner[0] + place[0],
-                  corner[1] + place[1]
-                ]
-              },
-            )
-          }
-        },
-      ),
-    )
+    cutouts = concat(sheet.cutouts, items = map(map(at, f = pointInMillimeters), f = eachPlace))
   }
 }
 
@@ -934,6 +939,7 @@ export fn cutouts(@sheet, shape, at: [[number(Length); 2]; 1+], on?: string = "b
 ///   |> sheetMetal::cutout(shape = sheetMetal::circular(diameter = 6mm), at = [40mm, 12mm], on = "back")
 ///   |> sheetMetal::form()
 /// ```
+@(feature_tree = false)
 export fn cutout(@sheet, shape, at: [number(Length); 2], on?: string = "base", angle?: number(Angle) = 0deg) {
   return cutouts(
     sheet,
@@ -947,6 +953,7 @@ export fn cutout(@sheet, shape, at: [number(Length); 2], on?: string = "base", a
 // Drawing: outlines are plain data until `face` draws them.
 
 // Straight step of an outline.
+@(feature_tree = false)
 fn lineTo(@to: Point2d) {
   return {
     isRound = false,
@@ -956,6 +963,7 @@ fn lineTo(@to: Point2d) {
 }
 
 // Round step of an outline, an arc `through` a point.
+@(feature_tree = false)
 fn arcTo(through: Point2d, to: Point2d) {
   return {
     isRound = true,
@@ -964,148 +972,22 @@ fn arcTo(through: Point2d, to: Point2d) {
   }
 }
 
-// Center of the circle through three points
-fn centerOf(@a, b, c): Point2d {
-  bx = (b[0] - a[0]): number(_)
-  by = (b[1] - a[1]): number(_)
-  cx = (c[0] - a[0]): number(_)
-  cy = (c[1] - a[1]): number(_)
-  size = 2 * (bx * cy - (by * cx))
-  bb = bx * bx + by * by
-  cc = cx * cx + cy * cy
-  return [
-    a[0] + ((cy * bb - (by * cc)) / size): mm,
-    a[1] + ((bx * cc - (cx * bb)) / size): mm
-  ]
-}
-
-// Edges from point to point, in the order of the steps. Arcs are stored counterclockwise, as a sketch draws them.
-fn edgesOf(@from, steps) {
-  return reduce(
-    [0 ..< count(steps)],
-    initial = [],
-    f = fn(@i, accum) {
-      step = steps[i]
-      start = if i == 0 {
-        from
-      } else {
-        steps[i - 1].to
-      }
-      isEmpty = abs((step.to[0] - start[0]): number(_)) + abs((step.to[1] - start[1]): number(_)) < 0.00001
-      return if isEmpty {
-        accum
-      } else if step.isRound {
-        isForward = turnOf(start, b = step.through, c = step.to) > 0
-        push(
-          accum,
-          item = {
-            isRound = true,
-            start = if isForward {
-              start
-            } else {
-              step.to
-            },
-            end = if isForward {
-              step.to
-            } else {
-              start
-            },
-            center = centerOf(start, b = step.through, c = step.to)
-          },
-        )
-      } else {
-        push(
-          accum,
-          item = {
-            isRound = false,
-            start = start,
-            end = step.to,
-            center = start
-          },
-        )
-      }
-    },
-  )
-}
-
-// A face is picked by a point this far inside its longest side.
-pickDepth = 0.02mm
-
 // Closed outline that starts at `from` and follows its `steps`, in any direction.
+@(feature_tree = false)
 fn outlineOf(from: Point2d, steps: [any; 2+]) {
-  corners = reduce(
-    steps,
-    initial = [from],
-    f = fn(@step, accum) {
-      return concat(accum, items = [step.through, step.to])
-    },
-  )
-  total = count(corners)
-  area = reduce(
-    [0..<total],
-    initial = 0: number(_),
-    f = fn(@i, accum) {
-      next = corners[      rem(i + 1, divisor = total)]
-      return accum + (corners[i][0] * next[1] - (corners[i][1] * next[0])): number(_)
-    },
-  )
-  closed = push(steps, item = lineTo(from))
-  side = reduce(
-    [0 ..< count(closed)],
-    initial = {
-      from = from,
-      to = from,
-      middle = from,
-      length = 0: number(_)
-    },
-    f = fn(@i, accum) {
-      step = closed[i]
-      start = if i == 0 {
-        from
-      } else {
-        closed[i - 1].to
-      }
-      length = sqrt(pow((step.to[0] - start[0]): number(_), exp = 2) + pow((step.to[1] - start[1]): number(_), exp = 2))
-      return if length > accum.length {
-        {
-          from = start,
-          to = step.to,
-          middle = if step.isRound {
-            step.through
-          } else {
-            [
-              (start[0] + step.to[0]) / 2,
-              (start[1] + step.to[1]) / 2
-            ]
-          },
-          length = length
-        }
-      } else {
-        accum
-      }
-    },
-  )
-  inwards = if area > 0 {
-    pickDepth / side.length
-  } else {
-    -pickDepth / side.length
-  }
   return {
     isDisc = false,
-    center = from,
-    radius = 0mm,
-    inside = [
-      (side.middle[0] - ((side.to[1] - side.from[1]) * inwards)): mm,
-      (side.middle[1] + (side.to[0] - side.from[0]) * inwards): mm
-    ],
-    edges = edgesOf(from, steps = closed)
+    from = from,
+    steps = steps
   }
 }
 
 // Full circle.
+@(feature_tree = false)
 fn discOutline(@center: Point2d, radius: number(Length)) {
   // The viewer draws one large circle with visible corners, and shorter arcs without.
   arcs = 12
+@(feature_tree = false)
   fn at(@turns): Point2d {
     return [
       center[0] + radius * cos(turns * 360deg / arcs),
@@ -1113,86 +995,85 @@ fn discOutline(@center: Point2d, radius: number(Length)) {
     ]
   }
   return if radius > 30mm {
-    outlineOf(
-      from = at(0),
-      steps = map(
-        [1..arcs],
-        f = fn(@i) {
-          return arcTo(through = at(i - 0.5), to = at(rem(i, divisor = arcs)))
-        },
-      ),
-    )
+    @(feature_tree = false)
+    fn each(@i) {
+      return arcTo(through = at(i - 0.5), to = at(rem(i, divisor = arcs)))
+    }
+    outlineOf(from = at(0), steps = map([1..arcs], f = each))
   } else {
     {
       isDisc = true,
       center = center,
-      radius = radius,
-      inside = center,
-      edges = []
+      radius = radius
     }
   }
 }
 
 // Outline through `points`, with sharp corners.
+@(feature_tree = false)
 fn polygonOutline(@points: [Point2d; 3+]) {
-  return outlineOf(
-    from = points[0],
-    steps = map(
-      [1 ..< count(points)],
-      f = fn(@i) {
-        return lineTo(points[i])
-      },
-    ),
-  )
+  // The first step goes nowhere and is not drawn.
+  return outlineOf(from = points[0], steps = map(points, f = lineTo))
 }
 
-// Draw lists of edges in one sketch
-fn drawn(@plane, outlines) {
-  profile = sketch(on = plane) {
-    edges = map(
-      outlines,
-      f = fn(@one) {
-        return if one.isDisc {
-          [
-            circle(
-              start = [
-                one.center[0] + one.radius,
-                one.center[1]
-              ],
-              center = one.center,
-            )
-          ]
-        } else {
-          map(
-            one.edges,
-            f = fn(@edge) {
-              return if edge.isRound {
-                arc(start = edge.start, end = edge.end, center = edge.center)
-              } else {
-                line(start = edge.start, end = edge.end)
-              }
-            },
-          )
-        }
-      },
-    )
+// Draw one step of an outline. A step that goes nowhere is left out.
+@(feature_tree = false)
+fn follow(@step, accum) {
+  isEmpty = abs((step.to[0] - accum.at[0]): number(_)) + abs((step.to[1] - accum.at[1]): number(_)) < 0.00001
+  return if isEmpty {
+    accum
+  } else {
+    {
+      at = step.to,
+      profile = if step.isRound {
+        arc(accum.profile, interiorAbsolute = step.through, endAbsolute = step.to)
+      } else {
+        line(accum.profile, endAbsolute = step.to)
+      }
+    }
   }
-  hide(profile)
-  return profile
+}
+
+// Open line along the `steps`
+@(feature_tree = false)
+fn traced(@plane, from: Point2d, steps: [any; 1+]) {
+  return reduce(
+    steps,
+    initial = {
+      at = from,
+      profile = startProfile(startSketchOn(plane), at = from)
+    },
+    f = follow,
+  ).profile
+}
+
+// One closed line. A `sketch` block with a `region` is slower for a plate with many holes.
+@(feature_tree = false)
+fn loopOf(@plane, outline): Sketch {
+  return if outline.isDisc {
+    circle(startSketchOn(plane), center = outline.center, radius = outline.radius)
+  } else {
+    close(traced(plane, from = outline.from, steps = outline.steps))
+  }
 }
 
 // Face inside `outline` on a plane, without its `holes`.
+@(feature_tree = false)
 fn piercedFace(@plane, outline, holes: [any]): Sketch {
-  profile = drawn(plane, outlines = concat([outline], items = holes))
-  // Two edges that are nearly tangent make a poor corner, so the engine gets a point instead.
-  return if outline.isDisc {
-    region(segments = [profile.edges[0][0]])
+  whole = loopOf(plane, outline = outline)
+@(feature_tree = false)
+  fn holeOf(@hole): Sketch {
+    return loopOf(plane, outline = hole)
+  }
+  return if countOf(holes) == 0 {
+    whole
   } else {
-    region(point = outline.inside, sketch = profile)
+    subtract2d(whole, tool = map(holes, f = holeOf))
   }
 }
 
 // Face inside `outline` on a plane.
+@(feature_tree = false)
 fn faceOf(@plane, outline): Sketch {
   return piercedFace(plane, outline = outline, holes = [])
 }
@@ -1200,6 +1081,7 @@ fn faceOf(@plane, outline): Sketch {
 // Placing the panels
 
 
+@(feature_tree = false)
 fn pointIn(@frame, x, y, z) {
   return [
     frame.origin[0] + x * frame.x[0] + y * frame.y[0] + z * frame.z[0],
@@ -1208,6 +1090,7 @@ fn pointIn(@frame, x, y, z) {
   ]
 }
 
+@(feature_tree = false)
 fn directionIn(@frame, x, y, z) {
   return [
     x * frame.x[0] + y * frame.y[0] + z * frame.z[0],
@@ -1217,6 +1100,7 @@ fn directionIn(@frame, x, y, z) {
 }
 
 // Start corner of a side in its panel, its direction, and the way out of the panel.
+@(feature_tree = false)
 fn sideFrame(@panel, side) {
   return if side == Side::Bottom {
     {
@@ -1246,6 +1130,7 @@ fn sideFrame(@panel, side) {
 }
 
 // Cross section of a bend: x leaves the host panel, y follows its inside normal.
+@(feature_tree = false)
 fn bendSection(@material, panel, fold) {
   thickness = material.thickness
   allowance = bendAllowance(material, angle = panel.angle, bendRadius = panel.bendRadius)
@@ -1305,6 +1190,7 @@ fn bendSection(@material, panel, fold) {
 }
 
 // Frame of what follows a bend
+@(feature_tree = false)
 fn frameBeyond(@hinge, section) {
   return {
     origin = pointIn(
@@ -1333,6 +1219,7 @@ fn frameBeyond(@hinge, section) {
 smallestFold = 0.001
 
 // How far each panel is folded. In sequence, a bend starts when the one before it is finished.
+@(feature_tree = false)
 fn foldsOf(@sheet, fold, inSequence) {
   assert(
     fold,
@@ -1340,107 +1227,102 @@ fn foldsOf(@sheet, fold, inSequence) {
     isLessThanOrEqual = 1,
     error = "Fold must be between 0 and 1",
   )
-  isBend = map(
-    sheet.panels,
-    f = fn(@panel) {
-      return if panel.parent < 0 | panel.isTab {
-        0
-      } else {
-        1
-      }
-    },
-  )
-  total = reduce(
-    isBend,
-    initial = 0,
-    f = fn(@one, accum) {
-      return accum + one
-    },
-  )
-  return reduce(
-    isBend,
-    initial = { folds = [], before = 0 },
-    f = fn(@one, accum) {
-      share = if inSequence {
-        max([
-          0,
-          min([1, fold * total - accum.before])
-        ])
-      } else {
-        fold
-      }
-      return {
-        folds = push(
-          accum.folds,
-          item =           if share < smallestFold {
-            0
-          } else {
-            share
-          },
-        ),
-        before = accum.before + one
-      }
-    },
-  ).folds
+@(feature_tree = false)
+  fn eachPanel(@panel) {
+    return if panel.parent < 0 | panel.isTab {
+      0
+    } else {
+      1
+    }
+  }
+  isBend = map(sheet.panels, f = eachPanel)
+@(feature_tree = false)
+  fn nextOne(@one, accum) {
+    return accum + one
+  }
+  total = reduce(isBend, initial = 0, f = nextOne)
+@(feature_tree = false)
+  fn addShare(@one, accum) {
+    share = if inSequence {
+      max([
+        0,
+        min([1, fold * total - accum.before])
+      ])
+    } else {
+      fold
+    }
+    return {
+      folds = push(
+        accum.folds,
+        item =         if share < smallestFold {
+          0
+        } else {
+          share
+        },
+      ),
+      before = accum.before + one
+    }
+  }
+  return reduce(isBend, initial = { folds = [], before = 0 }, f = addShare).folds
 }
 
+@(feature_tree = false)
 fn flatFolds(@sheet) {
   return foldsOf(sheet, fold = 0, inSequence = false)
 }
 
 // Panels are stored parents first, so one pass places them all.
+@(feature_tree = false)
 fn placePanels(@sheet, folds) {
-  return reduce(
-    [0 ..< count(sheet.panels)],
-    initial = [],
-    f = fn(@i, accum) {
-      panel = sheet.panels[i]
-      placed = if panel.parent < 0 {
-        ground = {
-          origin = [0mm, 0mm, 0mm],
-          x = [1, 0, 0],
-          y = [0, 1, 0],
-          z = [0, 0, 1]
-        }
-        {
-          frame = ground,
-          hinge = ground,
-          section = {  }
-        }
-      } else {
-        host = accum[panel.parent].frame
-        edge = sideFrame(sheet.panels[panel.parent], side = panel.side)
-        hinge = {
-          origin = pointIn(
-            host,
-            x = edge.corner[0] + panel.startGap * edge.along[0],
-            y = edge.corner[1] + panel.startGap * edge.along[1],
-            z = 0mm,
-          ),
-          x = directionIn(
-            host,
-            x = edge.along[0],
-            y = edge.along[1],
-            z = 0,
-          ),
-          y = directionIn(
-            host,
-            x = edge.out[0],
-            y = edge.out[1],
-            z = 0,
-          ),
-          z = host.z
-        }
-        section = bendSection(sheet.material, panel = panel, fold = folds[i])
-        {
-          frame = frameBeyond(hinge, section = section),
-          hinge = hinge,
-          section = section
-        }
+@(feature_tree = false)
+  fn next(@i, accum) {
+    panel = sheet.panels[i]
+    placed = if panel.parent < 0 {
+      ground = {
+        origin = [0mm, 0mm, 0mm],
+        x = [1, 0, 0],
+        y = [0, 1, 0],
+        z = [0, 0, 1]
       }
-      return push(accum, item = placed)
-    },
-  )
+      {
+        frame = ground,
+        hinge = ground,
+        section = {  }
+      }
+    } else {
+      host = accum[panel.parent].frame
+      edge = sideFrame(sheet.panels[panel.parent], side = panel.side)
+      hinge = {
+        origin = pointIn(
+          host,
+          x = edge.corner[0] + panel.startGap * edge.along[0],
+          y = edge.corner[1] + panel.startGap * edge.along[1],
+          z = 0mm,
+        ),
+        x = directionIn(
+          host,
+          x = edge.along[0],
+          y = edge.along[1],
+          z = 0,
+        ),
+        y = directionIn(
+          host,
+          x = edge.out[0],
+          y = edge.out[1],
+          z = 0,
+        ),
+        z = host.z
+      }
+      section = bendSection(sheet.material, panel = panel, fold = folds[i])
+      {
+        frame = frameBeyond(hinge, section = section),
+        hinge = hinge,
+        section = section
+      }
+    }
+    return push(accum, item = placed)
+  }
+  return reduce([0 ..< countOf(sheet.panels)], initial = [], f = next)
 }
 
 /// Frame of one panel, to attach other parts to it: `origin`, `x` along its bend, `y` away from it, `z` out of its inside face.
@@ -1460,13 +1342,27 @@ export fn placement(@sheet, name: string, fold?: number(_) = 1, inSequence?: boo
 // Reliefs
 
 
+@(feature_tree = false)
 fn reliefDepth(@material) {
   return material.bendRadius + material.thickness / 2
 }
 
 // Whether a bend reaches the start and the end of one side of a panel.
+@(feature_tree = false)
 fn bendReach(@sheet, index, side) {
   isOwnBend = side == Side::Bottom & sheet.panels[index].parent >= 0
+@(feature_tree = false)
+  fn nextPanel(@panel, accum) {
+    return if panel.parent == index & panel.side == side & !panel.isTab {
+      {
+        start = accum.start | panel.startGap <= 0mm,
+        end = accum.end | panel.endGap <= 0mm,
+        any = true
+      }
+    } else {
+      accum
+    }
+  }
   return reduce(
     sheet.panels,
     initial = {
@@ -1474,49 +1370,54 @@ fn bendReach(@sheet, index, side) {
       end = isOwnBend,
       any = isOwnBend
     },
-    f = fn(@panel, accum) {
-      return if panel.parent == index & panel.side == side & !panel.isTab {
-        {
-          start = accum.start | panel.startGap <= 0mm,
-          end = accum.end | panel.endGap <= 0mm,
-          any = true
-        }
-      } else {
-        accum
-      }
-    },
+    f = nextPanel,
   )
 }
 
 // Corners where two bends meet, which need material removed from the panel and from both bends.
-fn sharedCorners(@sheet, index) {
+@(feature_tree = false)
+fn relievedCorners(@sheet, index) {
   bottom = bendReach(sheet, index = index, side = Side::Bottom)
   right = bendReach(sheet, index = index, side = Side::Right)
   top = bendReach(sheet, index = index, side = Side::Top)
   left = bendReach(sheet, index = index, side = Side::Left)
-  hasRelief = sheet.material.relief
   return {
-    bottomRight = hasRelief & bottom.start & right.end,
-    topRight = hasRelief & right.start & top.end,
-    topLeft = hasRelief & top.start & left.end,
-    bottomLeft = hasRelief & left.start & bottom.end
+    bottomRight = bottom.start & right.end,
+    topRight = right.start & top.end,
+    topLeft = top.start & left.end,
+    bottomLeft = left.start & bottom.end
+  }
+}
+
+@(feature_tree = false)
+fn sharedCorners(@sheet, index) {
+  return if sheet.material.relief {
+    relievedCorners(sheet, index = index)
+  } else {
+    {
+      bottomRight = false,
+      topRight = false,
+      topLeft = false,
+      bottomLeft = false
+    }
   }
 }
 
 // What the outlines need. Every call copies its arguments, so the cutouts stay out of it.
+@(feature_tree = false)
 fn laidOut(@sheet) {
+@(feature_tree = false)
+  fn each(@i) {
+    return sharedCorners(sheet, index = i)
+  }
   return {
     material = sheet.material,
     panels = sheet.panels,
-    corners = map(
-      [0 ..< count(sheet.panels)],
-      f = fn(@i) {
-        return sharedCorners(sheet, index = i)
-      },
-    )
+    corners = map([0 ..< countOf(sheet.panels)], f = each)
   }
 }
 
+@(feature_tree = false)
 fn cornersOfSide(@corners, side) {
   return if side == Side::Bottom {
     {
@@ -1542,68 +1443,82 @@ fn cornersOfSide(@corners, side) {
 }
 
 // Flanges bent from one side of a panel, from the end of the side to its start.
+@(feature_tree = false)
 fn flangesOnSide(@sheet, index, side) {
   thickness = sheet.material.thickness
-  fn insert(@sorted, item) {
-    start = sheet.panels[item].startGap
-    result = reduce(
-      sorted,
-      initial = { list = [], isPlaced = false },
-      f = fn(@other, accum) {
-        return if !accum.isPlaced & start > sheet.panels[other].startGap {
-          {
-            list = concat(accum.list, items = [item, other]),
-            isPlaced = true
-          }
-        } else {
-          {
-            list = push(accum.list, item = other),
-            isPlaced = accum.isPlaced
-          }
+@(feature_tree = false)
+  fn onSide(@i): [any] {
+    panel = sheet.panels[i]
+    return if panel.parent == index & panel.side == side {
+      [
+        {
+          item = i,
+          from = panel.startGap,
+          to = panel.startGap + panel.width
         }
-      },
-    )
-    return if result.isPlaced {
-      result.list
+      ]
     } else {
-      push(result.list, item = item)
+      []
     }
   }
-  sorted = reduce(
-    [0 ..< count(sheet.panels)],
-    initial = [],
-    f = fn(@i, accum) {
-      isOnSide = sheet.panels[i].parent == index & sheet.panels[i].side == side
-      return if isOnSide {
-        insert(accum, item = i)
+  found = flatten(map([0 ..< countOf(sheet.panels)], f = onSide))
+  // From the end of the side to its start: the place of each flange is the number of flanges after it.
+@(feature_tree = false)
+  fn placeOf(@one) {
+@(feature_tree = false)
+    fn nextOther(@other, accum) {
+      return if other.from > one.from | other.from == one.from & other.item < one.item {
+        accum + 1
       } else {
         accum
       }
-    },
-  )
-  // Two flanges on one side each need their own relief between them.
-  spacing = map(
-    [0 ..< count(sorted)],
-    f = fn(@k) {
-      return if k == 0 {
-        0
-      } else {
-        current = sheet.panels[sorted[k]]
-        next = sheet.panels[sorted[k - 1]]
-        assert(next.startGap - current.startGap - current.width, isGreaterThan = 2 * thickness, error = "Flanges on the same side are too close: leave more than 2 x thickness between them")
-        0
+    }
+    return reduce(found, initial = 0, f = nextOther)
+  }
+  return if countOf(found) < 2 {
+    @(feature_tree = false)
+    fn eachOne(@one) {
+      return one.item
+    }
+    map(found, f = eachOne)
+  } else {
+    places = map(found, f = placeOf)
+@(feature_tree = false)
+    fn eachPlace(@place) {
+@(feature_tree = false)
+      fn next(@i, accum) {
+        return if places[i] == place {
+          found[i]
+        } else {
+          accum
+        }
       }
-    },
-  )
-  return sorted
+      return reduce([0 ..< countOf(found)], initial = found[0], f = next)
+    }
+    sorted = map([0 ..< countOf(found)], f = eachPlace)
+@(feature_tree = false)
+    fn gapBefore(@k) {
+      gap = if k == 0 {
+        3 * thickness
+      } else {
+        sorted[k - 1].from - sorted[k].to
+      }
+      assert(gap, isGreaterThan = 2 * thickness, error = "Flanges on the same side are too close: leave more than 2 x thickness between them")
+      return sorted[k].item
+    }
+    // Two flanges on one side each need their own relief between them.
+    map([0 ..< countOf(sorted)], f = gapBefore)
+  }
 }
 
 // How much shorter a bend is than its flange, at each end.
+@(feature_tree = false)
 fn bendTrims(@sheet, index) {
   panel = sheet.panels[index]
   depth = reliefDepth(sheet.material)
   hostCorners = cornersOfSide(sheet.corners[panel.parent], side = panel.side)
   ownCorners = sheet.corners[index]
+@(feature_tree = false)
   fn trim(gap, isRelieved) {
     overhang = max([0mm, -gap])
     return if isRelieved {
@@ -1620,7 +1535,8 @@ fn bendTrims(@sheet, index) {
 
 // Outline of one side of a panel, counterclockwise. `outlines` holds what is beyond each flange that
 // is still flat, and nothing for a flange that is folded.
-fn sidePoints(@sheet, index, side, outlines) {
+@(feature_tree = false)
+fn busySide(@sheet, index, side, outlines, flanges) {
   panel = sheet.panels[index]
   thickness = sheet.material.thickness
   depth = reliefDepth(sheet.material)
@@ -1632,12 +1548,14 @@ fn sidePoints(@sheet, index, side, outlines) {
     panel.width
   }
   // Point at `s` from the start of the side and `d` inside the panel.
+@(feature_tree = false)
   fn at(s, d) {
     return [
       edge.corner[0] + s * edge.along[0] - (d * edge.out[0]),
       edge.corner[1] + s * edge.along[1] - (d * edge.out[1])
     ]
   }
+@(feature_tree = false)
   fn notch(from, to) {
     return [
       at(s = to, d = 0mm),
@@ -1654,52 +1572,49 @@ fn sidePoints(@sheet, index, side, outlines) {
   } else {
     [at(s = length, d = 0mm)]
   }
-  points = reduce(
-    flangesOnSide(sheet, index = index, side = side),
-    initial = begin,
-    f = fn(@i, accum) {
-      child = sheet.panels[i]
-      hasRelief = sheet.material.relief & !child.isTab
-      isFlat = count(outlines[i]) > 0
-      // The engine often refuses a bend whose end is flush with its relief, so a hair stays between them.
-      hair = if isFlat {
-        0mm
-      } else {
-        0.02mm
+@(feature_tree = false)
+  fn addSpan(@i, accum) {
+    child = sheet.panels[i]
+    hasRelief = sheet.material.relief & !child.isTab
+    isFlat = countOf(outlines[i]) > 0
+    // The engine often refuses a bend whose end is flush with its relief, so a hair stays between them.
+    hair = if isFlat {
+      0mm
+    } else {
+      0.02mm
+    }
+    withEnd = if hasRelief & child.endGap > 0mm {
+      concat(accum, items = notch(from = child.startGap + child.width + hair, to = child.startGap + child.width + thickness))
+    } else {
+      accum
+    }
+    withFlange = if child.isTab {
+      concat(
+        withEnd,
+        items = [
+          at(s = child.startGap + child.width, d = 0mm),
+          at(s = child.startGap + child.width, d = -child.height),
+          at(s = child.startGap, d = -child.height),
+          at(s = child.startGap, d = 0mm)
+        ],
+      )
+    } else if isFlat {
+      @(feature_tree = false)
+      fn eachPoint(@point) {
+        return at(s = child.startGap + point[0], d = -point[1])
       }
-      withEnd = if hasRelief & child.endGap > 0mm {
-        concat(accum, items = notch(from = child.startGap + child.width + hair, to = child.startGap + child.width + thickness))
-      } else {
-        accum
-      }
-      withFlange = if child.isTab {
-        concat(
-          withEnd,
-          items = [
-            at(s = child.startGap + child.width, d = 0mm),
-            at(s = child.startGap + child.width, d = -child.height),
-            at(s = child.startGap, d = -child.height),
-            at(s = child.startGap, d = 0mm)
-          ],
-        )
-      } else if isFlat {
-        beyond = map(
-          outlines[i],
-          f = fn(@point) {
-            return at(s = child.startGap + point[0], d = -point[1])
-          },
-        )
-        concat(withEnd, items = beyond)
-      } else {
-        withEnd
-      }
-      return if hasRelief & child.startGap > 0mm {
-        concat(withFlange, items = notch(from = child.startGap - thickness, to = child.startGap - hair))
-      } else {
-        withFlange
-      }
-    },
-  )
+      beyond = map(outlines[i], f = eachPoint)
+      concat(withEnd, items = beyond)
+    } else {
+      withEnd
+    }
+    return if hasRelief & child.startGap > 0mm {
+      concat(withFlange, items = notch(from = child.startGap - thickness, to = child.startGap - hair))
+    } else {
+      withFlange
+    }
+  }
+  points = reduce(flanges, initial = begin, f = addSpan)
   // The next side adds the corner itself, unless a relief replaces it.
   return if isCut.start {
     push(points, item = at(s = depth, d = 0mm))
@@ -1708,7 +1623,33 @@ fn sidePoints(@sheet, index, side, outlines) {
   }
 }
 
+@(feature_tree = false)
+fn sidePoints(@sheet, index, side, outlines) {
+  flanges = flangesOnSide(sheet, index = index, side = side)
+  isCut = cornersOfSide(sheet.corners[index], side = side)
+  return if countOf(flanges) == 0 & !isCut.start & !isCut.end {
+    // A bare side only adds the corner at its end.
+    panel = sheet.panels[index]
+    edge = sideFrame(panel, side = side)
+    [
+      [
+        edge.corner[0] + panel.width * edge.along[0],
+        edge.corner[1] + panel.height * edge.along[1]
+      ]
+    ]
+  } else {
+    busySide(
+      sheet,
+      index = index,
+      side = side,
+      outlines = outlines,
+      flanges = flanges,
+    )
+  }
+}
+
 // A tapered blank stays straight next to its bend, so that both have the same width where they merge.
+@(feature_tree = false)
 fn straightStart(@panel, thickness): number(Length) {
   return if panel.parent < 0 & (panel.startMiter > 0deg | panel.endMiter > 0deg) {
     thickness
@@ -1718,15 +1659,18 @@ fn straightStart(@panel, thickness): number(Length) {
 }
 
 // Slope the free ends of a mitered panel, towards its middle or away from it.
+@(feature_tree = false)
 fn mitered(@points, panel, straight) {
-  return map(
-    points,
-    f = fn(@point) {
+  return if panel.startMiter == 0deg & panel.endMiter == 0deg {
+    points
+  } else {
+    @(feature_tree = false)
+    fn eachPoint(@point) {
       rise = max([0mm, point[1] - straight])
       left = rise * tan(panel.startMiter)
       right = panel.width - (rise * tan(panel.endMiter))
       // Below the bottom side is the flange of a tapered blank, already outlined.
-      return if panel.startMiter == 0deg & panel.endMiter == 0deg | point[1] < 0mm {
+      return if point[1] < 0mm {
         point
       } else {
         [
@@ -1740,13 +1684,34 @@ fn mitered(@points, panel, straight) {
           point[1]
         ]
       }
-    },
-  )
+    }
+    map(points, f = eachPoint)
+  }
 }
 
+@(feature_tree = false)
 fn panelOutline(@sheet, index, outlines) {
   panel = sheet.panels[index]
   straight = straightStart(panel, thickness = sheet.material.thickness)
+@(feature_tree = false)
+  fn nextSide(@side, accum) {
+    corners = concat(
+      accum,
+      items = sidePoints(
+        sheet,
+        index = index,
+        side = side,
+        outlines = outlines,
+      ),
+    )
+    return if straight > 0mm & side == Side::Right {
+      push(corners, item = [panel.width, straight])
+    } else if straight > 0mm & side == Side::Left {
+      push(corners, item = [0mm, straight])
+    } else {
+      corners
+    }
+  }
   points = reduce(
     [
       Side::Bottom,
@@ -1755,33 +1720,29 @@ fn panelOutline(@sheet, index, outlines) {
       Side::Left
     ],
     initial = [],
-    f = fn(@side, accum) {
-      corners = concat(
-        accum,
-        items = sidePoints(
-          sheet,
-          index = index,
-          side = side,
-          outlines = outlines,
-        ),
-      )
-      return if straight > 0mm & side == Side::Right {
-        push(corners, item = [panel.width, straight])
-      } else if straight > 0mm & side == Side::Left {
-        push(corners, item = [0mm, straight])
-      } else {
-        corners
-      }
-    },
+    f = nextSide,
   )
   return mitered(points, panel = panel, straight = straight)
 }
 
 // Outline of a flange, its bend and everything beyond, with y = 0 on the bend line of its host.
+@(feature_tree = false)
 fn flangeOutline(@sheet, index, outlines) {
   panel = sheet.panels[index]
   allowance = bendAllowance(sheet.material, angle = panel.angle, bendRadius = panel.bendRadius)
   trims = bendTrims(sheet, index = index)
+@(feature_tree = false)
+  fn nextSide(@side, accum) {
+    return concat(
+      accum,
+      items = sidePoints(
+        sheet,
+        index = index,
+        side = side,
+        outlines = outlines,
+      ),
+    )
+  }
   // Rotated so that the outline starts after the bottom side, which is the bend.
   sides = reduce(
     [
@@ -1791,17 +1752,7 @@ fn flangeOutline(@sheet, index, outlines) {
       Side::Bottom
     ],
     initial = [],
-    f = fn(@side, accum) {
-      return concat(
-        accum,
-        items = sidePoints(
-          sheet,
-          index = index,
-          side = side,
-          outlines = outlines,
-        ),
-      )
-    },
+    f = nextSide,
   )
   // The bottom side has no flange, only its corners: the right one is already in the first points.
   outline = if sheet.corners[index].bottomRight {
@@ -1809,12 +1760,11 @@ fn flangeOutline(@sheet, index, outlines) {
   } else {
     sides
   }
-  wall = map(
-    mitered(outline, panel = panel, straight = 0mm),
-    f = fn(@point) {
-      return [point[0], point[1] + allowance]
-    },
-  )
+@(feature_tree = false)
+  fn eachPoint(@point) {
+    return [point[0], point[1] + allowance]
+  }
+  wall = map(mitered(outline, panel = panel, straight = 0mm), f = eachPoint)
   return concat(
     concat(
       [
@@ -1831,46 +1781,44 @@ fn flangeOutline(@sheet, index, outlines) {
 }
 
 // Drop repeated points and points in the middle of a straight line.
+@(feature_tree = false)
 fn simplified(@points) {
   tolerance = 0.00001
-  distinct = reduce(
-    [0 ..< count(points)],
-    initial = [],
-    f = fn(@i, accum) {
-      previous = if i == 0 {
-        points[count(points) - 1]
-      } else {
-        points[i - 1]
-      }
-      step = abs((points[i][0] - previous[0]): number(_)) + abs((points[i][1] - previous[1]): number(_))
-      return if step > tolerance {
-        push(accum, item = points[i])
-      } else {
-        accum
-      }
-    },
-  )
-  total = count(distinct)
-  return reduce(
-    [0..<total],
-    initial = [],
-    f = fn(@i, accum) {
-      before = distinct[      rem(i + total - 1, divisor = total)]
-      after = distinct[      rem(i + 1, divisor = total)]
-      point = distinct[i]
-      turn = ((point[0] - before[0]) * (after[1] - point[1]) - ((point[1] - before[1]) * (after[0] - point[0]))): number(_)
-      return if abs(turn) > tolerance {
-        push(accum, item = point)
-      } else {
-        accum
-      }
-    },
-  )
+@(feature_tree = false)
+  fn next(@i, accum) {
+    previous = if i == 0 {
+      points[countOf(points) - 1]
+    } else {
+      points[i - 1]
+    }
+    step = abs((points[i][0] - previous[0]): number(_)) + abs((points[i][1] - previous[1]): number(_))
+    return if step > tolerance {
+      push(accum, item = points[i])
+    } else {
+      accum
+    }
+  }
+  distinct = reduce([0 ..< countOf(points)], initial = [], f = next)
+  total = countOf(distinct)
+@(feature_tree = false)
+  fn addTurn(@i, accum) {
+    before = distinct[    rem(i + total - 1, divisor = total)]
+    after = distinct[    rem(i + 1, divisor = total)]
+    point = distinct[i]
+    turn = ((point[0] - before[0]) * (after[1] - point[1]) - ((point[1] - before[1]) * (after[0] - point[0]))): number(_)
+    return if abs(turn) > tolerance {
+      push(accum, item = point)
+    } else {
+      accum
+    }
+  }
+  return reduce([0..<total], initial = [], f = addTurn)
 }
 
 // Building the bodies
 
 
+@(feature_tree = false)
 fn planeOf(@frame, z) {
   return {
     origin = pointIn(
@@ -1885,29 +1833,28 @@ fn planeOf(@frame, z) {
 }
 
 // Cutouts must stay clear of every bend of their panel, whatever the order of the description.
+@(feature_tree = false)
 fn checkCutout(@sheet, cut) {
   panel = sheet.panels[cut.panel]
+@(feature_tree = false)
+  fn eachCorner(@corner) {
+    return corner[0] - (corner[1] * tan(panel.startMiter)) - (cut.radius / cos(panel.startMiter))
+  }
   // Distances to both miters, which lean in from the corners of the panel
-  lefts = map(
-    cut.corners,
-    f = fn(@corner) {
-      return corner[0] - (corner[1] * tan(panel.startMiter)) - (cut.radius / cos(panel.startMiter))
-    },
-  )
-  rights = map(
-    cut.corners,
-    f = fn(@corner) {
-      return panel.width - corner[0] - (corner[1] * tan(panel.endMiter)) - (cut.radius / cos(panel.endMiter))
-    },
-  )
-  ys = map(
-    cut.corners,
-    f = fn(@corner) {
-      return corner[1]
-    },
-  )
+  lefts = map(cut.corners, f = eachCorner)
+@(feature_tree = false)
+  fn rightOf(@corner) {
+    return panel.width - corner[0] - (corner[1] * tan(panel.endMiter)) - (cut.radius / cos(panel.endMiter))
+  }
+  rights = map(cut.corners, f = rightOf)
+@(feature_tree = false)
+  fn heightOf(@corner) {
+    return corner[1]
+  }
+  ys = map(cut.corners, f = heightOf)
   bottom = min(ys) - cut.radius
   top = max(ys) + cut.radius
+@(feature_tree = false)
   fn margin(@side) {
     isBent = bendReach(sheet, index = cut.panel, side = side).any
     return if isBent {
@@ -1924,13 +1871,24 @@ fn checkCutout(@sheet, cut) {
   return cut
 }
 
+// Unit vector from a point to another one
+@(feature_tree = false)
+fn directionOf(@from, to) {
+  x = (to[0] - from[0]): number(mm)
+  y = (to[1] - from[1]): number(mm)
+  length = sqrt((x * x + y * y): number(_)): number(mm)
+  return [x / length, y / length]
+}
+
 // Outline of a cutout, with corners counterclockwise. Starts in the middle of a straight edge.
+@(feature_tree = false)
 fn cutoutProfile(@corners, radius) {
-  total = count(corners)
+  total = countOf(corners)
+@(feature_tree = false)
   fn edge(@i) {
     from = corners[    rem(i, divisor = total)]
     to = corners[    rem(i + 1, divisor = total)]
-    direction = vector::normalize([to[0] - from[0], to[1] - from[1]])
+    direction = directionOf(from, to = to)
     out = [
       (direction[1] * radius): mm,
       (-direction[0] * radius): mm
@@ -1952,44 +1910,40 @@ fn cutoutProfile(@corners, radius) {
     ((first.from[0] + first.to[0]) / 2): mm,
     ((first.from[1] + first.to[1]) / 2): mm
   ]
-  return outlineOf(
-    from = middle,
-    steps = reduce(
-      [1..total],
-      initial = [lineTo(first.to)],
-      f = fn(@i, accum) {
-        previous = edge(i - 1)
-        next = edge(i)
-        corner = corners[        rem(i, divisor = total)]
-        rounded = if radius > 0mm {
-          startAngle = units::toDegrees(atan2(y = previous.out[1], x = previous.out[0]))
-          endAngle = units::toDegrees(atan2(y = next.out[1], x = next.out[0]))
-          halfway = startAngle + rem(endAngle - startAngle + 720deg, divisor = 360deg) / 2
-          push(
-            accum,
-            item = arcTo(
-              through = [
-                (corner[0] + radius * cos(halfway)): mm,
-                (corner[1] + radius * sin(halfway)): mm
-              ],
-              to = next.from,
-            ),
-          )
-        } else {
-          accum
-        }
-        return if i < total {
-          push(rounded, item = lineTo(next.to))
-        } else {
-          rounded
-        }
-      },
-    ),
-  )
+@(feature_tree = false)
+  fn addEdge(@i, accum) {
+    previous = edge(i - 1)
+    next = edge(i)
+    corner = corners[    rem(i, divisor = total)]
+    rounded = if radius > 0mm {
+      startAngle = units::toDegrees(atan2(y = previous.out[1], x = previous.out[0]))
+      endAngle = units::toDegrees(atan2(y = next.out[1], x = next.out[0]))
+      halfway = startAngle + rem(endAngle - startAngle + 720deg, divisor = 360deg) / 2
+      push(
+        accum,
+        item = arcTo(
+          through = [
+            (corner[0] + radius * cos(halfway)): mm,
+            (corner[1] + radius * sin(halfway)): mm
+          ],
+          to = next.from,
+        ),
+      )
+    } else {
+      accum
+    }
+    return if i < total {
+      push(rounded, item = lineTo(next.to))
+    } else {
+      rounded
+    }
+  }
+  return outlineOf(from = middle, steps = reduce([1..total], initial = [lineTo(first.to)], f = addEdge))
 }
 
+@(feature_tree = false)
 fn toolOf(@corners, radius) {
-  return if count(corners) == 1 {
+  return if countOf(corners) == 1 {
     discOutline(corners[0], radius = radius)
   } else {
     cutoutProfile(corners, radius = radius)
@@ -1997,54 +1951,74 @@ fn toolOf(@corners, radius) {
 }
 
 // For each panel, the outline of its flange when it is still flat, with everything flat beyond it.
-fn flatFlanges(@sheet, folds) {
-  total = count(sheet.panels)
+@(feature_tree = false)
+fn unfoldedFlanges(@sheet, folds) {
+  total = countOf(sheet.panels)
+@(feature_tree = false)
+  fn nextStep(@step, accum) {
+    index = total - 1 - step
+@(feature_tree = false)
+    fn each(@i) {
+      return []
+    }
+    // Pad so that `outlines[i]` is the outline of panel `i`.
+    known = concat(map([0..index], f = each), items = accum)
+    outline = if index == 0 | sheet.panels[index].isTab | folds[index] > 0 {
+      []
+    } else {
+      flangeOutline(sheet, index = index, outlines = known)
+    }
+    return concat([outline], items = accum)
+  }
   // Panels are stored parents first, so going backwards finds every flange before its host.
-  outlines = reduce(
-    [0..<total],
-    initial = [],
-    f = fn(@step, accum) {
-      index = total - 1 - step
-      // Pad so that `outlines[i]` is the outline of panel `i`.
-      known = concat(
-        map(
-          [0..index],
-          f = fn(@i) {
-            return []
-          },
-        ),
-        items = accum,
-      )
-      outline = if index == 0 | sheet.panels[index].isTab | folds[index] > 0 {
-        []
-      } else {
-        flangeOutline(sheet, index = index, outlines = known)
-      }
-      return concat([outline], items = accum)
-    },
-  )
+  outlines = reduce([0..<total], initial = [], f = nextStep)
   return outlines
 }
 
+@(feature_tree = false)
+fn flatFlanges(@sheet, folds) {
+@(feature_tree = false)
+  fn next(@i, accum) {
+    return if i == 0 | sheet.panels[i].isTab | folds[i] > 0 {
+      accum
+    } else {
+      accum + 1
+    }
+  }
+  flat = reduce([0 ..< countOf(folds)], initial = 0, f = next)
+  return if flat > 0 {
+    unfoldedFlanges(sheet, folds = folds)
+  } else {
+    @(feature_tree = false)
+    fn eachFold(@fold) {
+      return []
+    }
+    // Every flange is bent: none of them is part of the outline of its host.
+    map(folds, f = eachFold)
+  }
+}
+
 // Reliefs and cutouts are cut in 2D: the engine refuses some of the same cuts on solids.
+@(feature_tree = false)
 fn panelBody(@sheet, cuts, index, frame, outlines) {
   outline = simplified(panelOutline(sheet, index = index, outlines = outlines))
-  tools = map(
-    cuts,
-    f = fn(@cut) {
-      return toolOf(cut.corners, radius = cut.radius)
-    },
-  )
+@(feature_tree = false)
+  fn eachCut(@cut) {
+    return toolOf(cut.corners, radius = cut.radius)
+  }
+  tools = map(cuts, f = eachCut)
   return piercedFace(planeOf(frame, z = 0mm), outline = polygonOutline(outline), holes = tools)
     |> extrude(length = -sheet.material.thickness)
 }
 
+@(feature_tree = false)
 fn flatOutline(@sheet) {
   outlines = flatFlanges(sheet, folds = flatFolds(sheet))
   return simplified(panelOutline(sheet, index = 0, outlines = outlines))
 }
 
 // A bend `width` wide along the X axis of its `hinge`.
+@(feature_tree = false)
 fn bendStrip(@hinge, section, thickness, width) {
   insideRoot = [0mm, 0mm]
   outsideRoot = [0mm, -thickness]
@@ -2086,13 +2060,14 @@ fn bendStrip(@hinge, section, thickness, width) {
     inside = arc(start = insideArc.start, end = insideArc.end, center = section.center)
   }
   bend = extrude(region(segments = [profile.root, profile.outsideLead]), length = width)
-  hide(profile)
+  delete(profile)
   return bend
 }
 
 // Pyramids
 
 
+@(feature_tree = false)
 fn between(@a, b) {
   return [
     ((b[0] - a[0]) / 1mm): number(_),
@@ -2102,9 +2077,11 @@ fn between(@a, b) {
 }
 
 // Vectors of plain numbers: those of the standard library are lengths.
+@(feature_tree = false)
 fn dotted(@a, v): number(_) {
   return (a[0] * v[0] + a[1] * v[1] + a[2] * v[2]): number(_)
 }
+@(feature_tree = false)
 fn crossed(@a, v) {
   return [
     (a[1] * v[2] - (a[2] * v[1])): number(_),
@@ -2112,19 +2089,21 @@ fn crossed(@a, v) {
     (a[0] * v[1] - (a[1] * v[0])): number(_)
   ]
 }
+@(feature_tree = false)
 fn size(@a): number(_) {
   return sqrt(dotted(a, v = a)): number(_)
 }
+@(feature_tree = false)
 fn unit(@a) {
   long = size(a)
-  return map(
-    a,
-    f = fn(@component) {
-      return (component / long): number(_)
-    },
-  )
+@(feature_tree = false)
+  fn eachComponent(@component) {
+    return (component / long): number(_)
+  }
+  return map(a, f = eachComponent)
 }
 
+@(feature_tree = false)
 fn angleBetween(@a, b): number(Angle) {
   return units::toDegrees(acos(dotted(unit(a), v = unit(b)): number(_)))
 }
@@ -2148,6 +2127,7 @@ fn angleBetween(@a, b): number(Angle) {
 /// )
 ///   |> sheetMetal::form()
 /// ```
+@(feature_tree = false)
 export fn pyramid(@material, summit: Point3d, foot: [Point2d; 3+]) {
   top = [
     inMillimeters(summit[0]),
@@ -2156,52 +2136,50 @@ export fn pyramid(@material, summit: Point3d, foot: [Point2d; 3+]) {
   ]
   base = map(foot, f = pointInMillimeters)
   assert(top[2], isGreaterThan = 0mm, error = "The summit must be above the base")
-  total = count(base)
+  total = countOf(base)
+@(feature_tree = false)
   fn edgeTo(@i) {
     corner = base[    rem(i, divisor = total)]
     return between(top, b = [corner[0], corner[1], 0mm])
   }
+@(feature_tree = false)
   fn normalOf(@i) {
     return crossed(edgeTo(rem(i, divisor = total)), v = edgeTo(i + 1))
   }
-  facets = map(
-    [0..<total],
-    f = fn(@i) {
-      return {
-        length = (size(edgeTo(i)) * 1mm): mm,
-        nextLength = (size(edgeTo(i + 1)) * 1mm): mm,
-        opening = angleBetween(edgeTo(i), b = edgeTo(i + 1)),
-        // Of the ridge before this facet
-        angle = angleBetween(normalOf(i + total - 1), b = normalOf(i))
-      }
-    },
-  )
-  convex = map(
-    [0..<total],
-    f = fn(@i) {
-      // The next corner is behind each facet.
-      depth = dotted(normalOf(i), v = edgeTo(i + 2)): number(_)
-      assert(depth, isLessThan = 0, error = "The foot must be convex, and turn counterclockwise from above")
-      return depth
-    },
-  )
+@(feature_tree = false)
+  fn facetAt(@i) {
+    return {
+      length = (size(edgeTo(i)) * 1mm): mm,
+      nextLength = (size(edgeTo(i + 1)) * 1mm): mm,
+      opening = angleBetween(edgeTo(i), b = edgeTo(i + 1)),
+      // Of the ridge before this facet
+      angle = angleBetween(normalOf(i + total - 1), b = normalOf(i))
+    }
+  }
+  facets = map([0..<total], f = facetAt)
+@(feature_tree = false)
+  fn depthAt(@i) {
+    // The next corner is behind each facet.
+    depth = dotted(normalOf(i), v = edgeTo(i + 2)): number(_)
+    assert(depth, isLessThan = 0, error = "The foot must be convex, and turn counterclockwise from above")
+    return depth
+  }
+  convex = map([0..<total], f = depthAt)
+@(feature_tree = false)
+  fn setbackAt(@i) {
+    return if i == 0 {
+      material.thickness * tan(facets[0].angle / 2) + 0.05mm
+    } else {
+      (material.bendRadius + material.thickness) * tan(facets[i].angle / 2)
+    }
+  }
   // From the ridge to the start of its bend. At the seam, both edges only touch inside: a groove for the weld.
-  setbacks = map(
-    [0..<total],
-    f = fn(@i) {
-      return if i == 0 {
-        material.thickness * tan(facets[0].angle / 2) + 0.05mm
-      } else {
-        (material.bendRadius + material.thickness) * tan(facets[i].angle / 2)
-      }
-    },
-  )
-  opening = max(map(
-    [0..<total],
-    f = fn(@i) {
-      return (setbacks[i] + setbacks[rem(i + 1, divisor = total)]) / sin(facets[i].opening)
-    },
-  )) + 2 * material.thickness
+  setbacks = map([0..<total], f = setbackAt)
+@(feature_tree = false)
+  fn openingAt(@i) {
+    return (setbacks[i] + setbacks[rem(i + 1, divisor = total)]) / sin(facets[i].opening)
+  }
+  opening = max(map([0..<total], f = openingAt)) + 2 * material.thickness
   return {
     material = material,
     panels = [],
@@ -2219,15 +2197,17 @@ export fn pyramid(@material, summit: Point3d, foot: [Point2d; 3+]) {
 }
 
 // Corners of a facet. X follows its first ridge from the summit, and Y goes to the next one.
+@(feature_tree = false)
 fn facetCorners(@pyramid, index): [Point2d; 4] {
   facet = pyramid.facets[index]
   before = pyramid.setbacks[index]
-  after = pyramid.setbacks[  rem(index + 1, divisor = count(pyramid.facets))]
+  after = pyramid.setbacks[  rem(index + 1, divisor = countOf(pyramid.facets))]
   across = sin(facet.opening)
   end = [
     facet.nextLength * cos(facet.opening),
     facet.nextLength * across
   ]
+@(feature_tree = false)
   fn onRim(@share): Point2d {
     return [
       facet.length + share * (end[0] - facet.length),
@@ -2246,6 +2226,7 @@ fn facetCorners(@pyramid, index): [Point2d; 4] {
 }
 
 // How far a bend goes down its ridge: to the end of the shorter of its two facets
+@(feature_tree = false)
 fn bendEnd(@pyramid, index): number(Length) {
   before = facetCorners(pyramid, index = index - 1)[2]
   turn = pyramid.facets[index - 1].opening
@@ -2256,10 +2237,67 @@ fn bendEnd(@pyramid, index): number(Length) {
 }
 
 // Frame of every facet, with the hinge and the section of the bend before it. The first one is on `ground`.
+@(feature_tree = false)
 fn placeFacets(@sheet, fold, ground) {
   pyramid = sheet.pyramids[0]
+@(feature_tree = false)
+  fn next(@i, accum) {
+    host = accum[i - 1].frame
+    turn = pyramid.facets[i - 1].opening
+    setback = pyramid.setbacks[i]
+    hinge = {
+      origin = pointIn(
+        host,
+        x = pyramid.opening * cos(turn) + setback * sin(turn),
+        y = pyramid.opening * sin(turn) - (setback * cos(turn)),
+        z = 0mm,
+      ),
+      x = directionIn(
+        host,
+        x = cos(turn),
+        y = sin(turn),
+        z = 0,
+      ),
+      y = directionIn(
+        host,
+        x = -sin(turn),
+        y = cos(turn),
+        z = 0,
+      ),
+      z = host.z
+    }
+    // The outside faces up, so every ridge folds down.
+    section = bendSection(
+      sheet.material,
+      panel = {
+        angle = -pyramid.facets[i].angle,
+        bendRadius = sheet.material.bendRadius
+      },
+      fold = fold,
+    )
+    beyond = frameBeyond(hinge, section = section)
+    frame = {
+      origin = pointIn(
+        beyond,
+        x = -pyramid.opening,
+        y = -setback,
+        z = 0mm,
+      ),
+      x = beyond.x,
+      y = beyond.y,
+      z = beyond.z
+    }
+    return push(
+      accum,
+      item = {
+        frame = frame,
+        hinge = hinge,
+        section = section
+      },
+    )
+  }
   return reduce(
-    [1 ..< count(pyramid.facets)],
+    [1 ..< countOf(pyramid.facets)],
     initial = [
       {
         frame = ground,
@@ -2267,61 +2305,7 @@ fn placeFacets(@sheet, fold, ground) {
         section = {  }
       }
     ],
-    f = fn(@i, accum) {
-      host = accum[i - 1].frame
-      turn = pyramid.facets[i - 1].opening
-      setback = pyramid.setbacks[i]
-      hinge = {
-        origin = pointIn(
-          host,
-          x = pyramid.opening * cos(turn) + setback * sin(turn),
-          y = pyramid.opening * sin(turn) - (setback * cos(turn)),
-          z = 0mm,
-        ),
-        x = directionIn(
-          host,
-          x = cos(turn),
-          y = sin(turn),
-          z = 0,
-        ),
-        y = directionIn(
-          host,
-          x = -sin(turn),
-          y = cos(turn),
-          z = 0,
-        ),
-        z = host.z
-      }
-      // The outside faces up, so every ridge folds down.
-      section = bendSection(
-        sheet.material,
-        panel = {
-          angle = -pyramid.facets[i].angle,
-          bendRadius = sheet.material.bendRadius
-        },
-        fold = fold,
-      )
-      beyond = frameBeyond(hinge, section = section)
-      frame = {
-        origin = pointIn(
-          beyond,
-          x = -pyramid.opening,
-          y = -setback,
-          z = 0mm,
-        ),
-        x = beyond.x,
-        y = beyond.y,
-        z = beyond.z
-      }
-      return push(
-        accum,
-        item = {
-          frame = frame,
-          hinge = hinge,
-          section = section
-        },
-      )
-    },
+    f = next,
   )
 }
 
@@ -2333,10 +2317,12 @@ flatGround = {
 }
 
 // The fan with its bends unfolded, counterclockwise
+@(feature_tree = false)
 fn fanOutline(@sheet): [Point2d; 3+] {
   pyramid = sheet.pyramids[0]
   placed = placeFacets(sheet, fold = 0, ground = flatGround)
-  total = count(placed)
+  total = countOf(placed)
+@(feature_tree = false)
   fn at(@frame, point): Point2d {
     moved = pointIn(
       frame,
@@ -2346,48 +2332,45 @@ fn fanOutline(@sheet): [Point2d; 3+] {
     )
     return [moved[0], moved[1]]
   }
-  rim = reduce(
-    [0..<total],
-    initial = [],
-    f = fn(@i, accum) {
-      corners = facetCorners(pyramid, index = i)
-      bend = if i == 0 {
-        []
-      } else {
-        long = bendEnd(pyramid, index = i) - pyramid.opening
-        [
-          at(placed[i].hinge, point = [long, 0mm]),
-          at(placed[i].hinge, point = [long, placed[i].section.allowance])
-        ]
-      }
-      return concat(
-        concat(accum, items = bend),
-        items = [
-          at(placed[i].frame, point = corners[1]),
-          at(placed[i].frame, point = corners[2])
-        ],
-      )
-    },
-  )
-  summit = reduce(
-    [0..<total],
-    initial = [],
-    f = fn(@k, accum) {
-      i = total - 1 - k
-      corners = facetCorners(pyramid, index = i)
-      return concat(
-        accum,
-        items = [
-          at(placed[i].frame, point = corners[3]),
-          at(placed[i].frame, point = corners[0])
-        ],
-      )
-    },
-  )
+@(feature_tree = false)
+  fn next(@i, accum) {
+    corners = facetCorners(pyramid, index = i)
+    bend = if i == 0 {
+      []
+    } else {
+      long = bendEnd(pyramid, index = i) - pyramid.opening
+      [
+        at(placed[i].hinge, point = [long, 0mm]),
+        at(placed[i].hinge, point = [long, placed[i].section.allowance])
+      ]
+    }
+    return concat(
+      concat(accum, items = bend),
+      items = [
+        at(placed[i].frame, point = corners[1]),
+        at(placed[i].frame, point = corners[2])
+      ],
+    )
+  }
+  rim = reduce([0..<total], initial = [], f = next)
+@(feature_tree = false)
+  fn addSummit(@k, accum) {
+    i = total - 1 - k
+    corners = facetCorners(pyramid, index = i)
+    return concat(
+      accum,
+      items = [
+        at(placed[i].frame, point = corners[3]),
+        at(placed[i].frame, point = corners[0])
+      ],
+    )
+  }
+  summit = reduce([0..<total], initial = [], f = addSummit)
   return simplified(concat(rim, items = summit))
 }
 
 // The first facet turns around its foot, from the ground up to its slope.
+@(feature_tree = false)
 fn risingFrame(@pyramid, fold) {
   a = pyramid.foot[0]
   b = pyramid.foot[1]
@@ -2405,6 +2388,7 @@ fn risingFrame(@pyramid, fold) {
     sin(slope)
   ]
   reach = sqrt(pow(depth, exp = 2) + pow(top[2] / 1mm, exp = 2))
+@(feature_tree = false)
   fn onFacet(@s, t) {
     return [
       s * along[0] + t * up[0],
@@ -2429,113 +2413,107 @@ fn risingFrame(@pyramid, fold) {
 }
 
 // The pyramid at one stage of its folding, resting on XY
+@(feature_tree = false)
 fn foldedPyramid(@sheet, fold): Solid {
   pyramid = sheet.pyramids[0]
   thickness = sheet.material.thickness
   placed = placeFacets(sheet, fold = fold, ground = risingFrame(pyramid, fold = fold))
-  lowest = min(reduce(
-    [0 ..< count(placed)],
-    initial = [],
-    f = fn(@i, accum) {
-      return reduce(
-        facetCorners(pyramid, index = i),
-        initial = accum,
-        f = fn(@corner, accum) {
-          return concat(
-            accum,
-            items = map(
-              [0mm, -thickness],
-              f = fn(@z) {
-                return pointIn(
-                  placed[i].frame,
-                  x = corner[0],
-                  y = corner[1],
-                  z = z,
-                )[2]
-              },
-            ),
-          )
-        },
-      )
-    },
-  )): mm
+@(feature_tree = false)
+  fn next(@i, accum) {
+@(feature_tree = false)
+    fn nextCorner(@corner, accum) {
+@(feature_tree = false)
+      fn each(@z) {
+        return pointIn(
+          placed[i].frame,
+          x = corner[0],
+          y = corner[1],
+          z = z,
+        )[2]
+      }
+      return concat(accum, items = map([0mm, -thickness], f = each))
+    }
+    return reduce(facetCorners(pyramid, index = i), initial = accum, f = nextCorner)
+  }
+  lowest = min(reduce([0 ..< countOf(placed)], initial = [], f = next)): mm
   // The engine often refuses a bend that ends flush with its facets, so a hair stays between them.
   hair = 0.02mm
-  bodies = reduce(
-    [0 ..< count(placed)],
-    initial = [],
-    f = fn(@i, accum) {
-      facet = extrude(faceOf(planeOf(placed[i].frame, z = 0mm), outline = polygonOutline(facetCorners(pyramid, index = i))), length = -thickness)
-      return if i == 0 {
-        [facet]
-      } else {
-        hinge = placed[i].hinge
-        start = {
-          origin = pointIn(
-            hinge,
-            x = hair,
-            y = 0mm,
-            z = 0mm,
-          ),
-          x = hinge.x,
-          y = hinge.y,
-          z = hinge.z
-        }
-        concat(
-          accum,
-          items = [
-            bendStrip(
-              start,
-              section = placed[i].section,
-              thickness = thickness,
-              width = bendEnd(pyramid, index = i) - pyramid.opening - (2 * hair),
-            ),
-            facet
-          ],
-        )
+@(feature_tree = false)
+  fn addFacet(@i, accum) {
+    facet = extrude(faceOf(planeOf(placed[i].frame, z = 0mm), outline = polygonOutline(facetCorners(pyramid, index = i))), length = -thickness)
+    return if i == 0 {
+      [facet]
+    } else {
+      hinge = placed[i].hinge
+      start = {
+        origin = pointIn(
+          hinge,
+          x = hair,
+          y = 0mm,
+          z = 0mm,
+        ),
+        x = hinge.x,
+        y = hinge.y,
+        z = hinge.z
       }
-    },
-  )
+      concat(
+        accum,
+        items = [
+          bendStrip(
+            start,
+            section = placed[i].section,
+            thickness = thickness,
+            width = bendEnd(pyramid, index = i) - pyramid.opening - (2 * hair),
+          ),
+          facet
+        ],
+      )
+    }
+  }
+  bodies = reduce([0 ..< countOf(placed)], initial = [], f = addFacet)
   return union(bodies)
     |> translate(z = -lowest, global = true)
 }
 
+@(feature_tree = false)
 fn pyramidBends(@sheet) {
   pyramid = sheet.pyramids[0]
   placed = placeFacets(sheet, fold = 0, ground = flatGround)
-  return map(
-    [1 ..< count(placed)],
-    f = fn(@i) {
-      allowance = placed[i].section.allowance
-      fn onLine(@x) {
-        point = pointIn(
-          placed[i].hinge,
-          x = x,
-          y = allowance / 2,
-          z = 0mm,
-        )
-        return [point[0], point[1]]
-      }
-      return {
-        name = "ridge" + string::toString(i),
-        angle = -pyramid.facets[i].angle,
-        bendRadius = sheet.material.bendRadius,
-        allowance = allowance,
-        start = onLine(0mm),
-        end = onLine(bendEnd(pyramid, index = i) - pyramid.opening)
-      }
-    },
-  )
+@(feature_tree = false)
+  fn each(@i) {
+    allowance = placed[i].section.allowance
+@(feature_tree = false)
+    fn onLine(@x) {
+      point = pointIn(
+        placed[i].hinge,
+        x = x,
+        y = allowance / 2,
+        z = 0mm,
+      )
+      return [point[0], point[1]]
+    }
+    return {
+      name = "ridge" + string::toString(i),
+      angle = -pyramid.facets[i].angle,
+      bendRadius = sheet.material.bendRadius,
+      allowance = allowance,
+      start = onLine(0mm),
+      end = onLine(bendEnd(pyramid, index = i) - pyramid.opening)
+    }
+  }
+  return map([1 ..< countOf(placed)], f = each)
 }
 
+@(feature_tree = false)
 fn checkOverlap(@points) {
   // Walls that need the same metal make the outline cross itself.
   assert(selfCrossings(points), isEqualTo = 0, error = "Walls overlap in the flat pattern: shorten one, or make it a separate part")
   return points
 }
 
+@(feature_tree = false)
 fn unfolded(@sheet) {
-  return checkOverlap(if count(sheet.pyramids) > 0 {
+  return checkOverlap(if countOf(sheet.pyramids) > 0 {
     fanOutline(sheet)
   } else {
     flatOutline(laidOut(sheet))
@@ -2552,18 +2530,16 @@ fn unfolded(@sheet) {
 @(feature_tree = false)
 export fn blankBounds(@sheet): [[number(Length); 2]; 2] {
   outline = unfolded(sheet)
-  xs = map(
-    outline,
-    f = fn(@point) {
-      return point[0]
-    },
-  )
-  ys = map(
-    outline,
-    f = fn(@point) {
-      return point[1]
-    },
-  )
+@(feature_tree = false)
+  fn eachPoint(@point) {
+    return point[0]
+  }
+  xs = map(outline, f = eachPoint)
+@(feature_tree = false)
+  fn yOf(@point) {
+    return point[1]
+  }
+  ys = map(outline, f = yOf)
   return [
     [min(xs): mm, min(ys): mm],
     [max(xs): mm, max(ys): mm]
@@ -2586,42 +2562,42 @@ export fn blankSize(@sheet): [number(Length); 2] {
   ]
 }
 
+@(feature_tree = false)
 fn panelBends(@sheet) {
   bare = laidOut(sheet)
   placed = placePanels(bare, folds = flatFolds(bare))
-  return reduce(
-    [0 ..< count(sheet.panels)],
-    initial = [],
-    f = fn(@i, accum) {
-      panel = sheet.panels[i]
-      return if panel.parent < 0 | panel.isTab {
-        accum
-      } else {
-        trims = bendTrims(bare, index = i)
-        allowance = bendAllowance(sheet.material, angle = panel.angle, bendRadius = panel.bendRadius)
-        fn onLine(@x) {
-          point = pointIn(
-            placed[i].hinge,
-            x = x,
-            y = allowance / 2,
-            z = 0mm,
-          )
-          return [point[0], point[1]]
-        }
-        push(
-          accum,
-          item = {
-            name = panel.name,
-            angle = panel.angle,
-            bendRadius = panel.bendRadius,
-            allowance = allowance,
-            start = onLine(trims.start),
-            end = onLine(panel.width - trims.end)
-          },
+@(feature_tree = false)
+  fn next(@i, accum) {
+    panel = sheet.panels[i]
+    return if panel.parent < 0 | panel.isTab {
+      accum
+    } else {
+      trims = bendTrims(bare, index = i)
+      allowance = bendAllowance(sheet.material, angle = panel.angle, bendRadius = panel.bendRadius)
+@(feature_tree = false)
+      fn onLine(@x) {
+        point = pointIn(
+          placed[i].hinge,
+          x = x,
+          y = allowance / 2,
+          z = 0mm,
         )
+        return [point[0], point[1]]
       }
-    },
-  )
+      push(
+        accum,
+        item = {
+          name = panel.name,
+          angle = panel.angle,
+          bendRadius = panel.bendRadius,
+          allowance = allowance,
+          start = onLine(trims.start),
+          end = onLine(panel.width - trims.end)
+        },
+      )
+    }
+  }
+  return reduce([0 ..< countOf(sheet.panels)], initial = [], f = next)
 }
 
 /// Every bend in the order it was described, with what the press brake needs.
@@ -2637,7 +2613,7 @@ fn panelBends(@sheet) {
 /// ```
 @(feature_tree = false)
 export fn bendTable(@sheet) {
-  return if count(sheet.pyramids) > 0 {
+  return if countOf(sheet.pyramids) > 0 {
     pyramidBends(sheet)
   } else {
     panelBends(sheet)
@@ -2645,63 +2621,56 @@ export fn bendTable(@sheet) {
 }
 
 // Every cutout leaves metal around it: next to the edges and reliefs of the blank, and next to other cutouts.
+@(feature_tree = false)
 fn checkWebs(@cutouts, outline) {
-  boxes = map(
-    cutouts,
-    f = fn(@cut) {
-      edges = edgeBoxes(cut.corners)
-      return [
-        min(map(
-          edges,
-          f = fn(@box) {
-            return box[0]
-          },
-        )) - cut.radius,
-        min(map(
-          edges,
-          f = fn(@box) {
-            return box[1]
-          },
-        )) - cut.radius,
-        max(map(
-          edges,
-          f = fn(@box) {
-            return box[2]
-          },
-        )) + cut.radius,
-        max(map(
-          edges,
-          f = fn(@box) {
-            return box[3]
-          },
-        )) + cut.radius
-      ]
-    },
-  )
-  return map(
-    [0 ..< count(cutouts)],
-    f = fn(@i) {
-      cut = cutouts[i]
-      isClear = isInside(cut.corners[0], outline = outline) & !isTouching(cut.corners, other = outline, reach = cut.radius)
-      assertIs(isClear, error = "Cutout reaches an edge or a relief of the flat pattern: move it, or make it smaller")
-      isApart = reduce(
-        [i + 1 ..< count(cutouts)],
-        initial = true,
-        f = fn(@k, accum) {
-          other = cutouts[k]
-          box = boxes[i]
-          next = boxes[k]
-          return if !accum | box[2] < next[0] | next[2] < box[0] | box[3] < next[1] | next[3] < box[1] {
-            accum
-          } else {
-            !isTouching(cut.corners, other = other.corners, reach = cut.radius + other.radius) & !isInside(cut.corners[0], outline = other.corners) & !isInside(other.corners[0], outline = cut.corners)
-          }
-        },
-      )
-      assertIs(isApart, error = "Cutouts overlap: leave metal between them")
-      return cut
-    },
-  )
+@(feature_tree = false)
+  fn eachCut(@cut) {
+    edges = edgeBoxes(cut.corners)
+@(feature_tree = false)
+    fn eachBox(@box) {
+      return box[0]
+    }
+@(feature_tree = false)
+    fn lowestOf(@box) {
+      return box[1]
+    }
+@(feature_tree = false)
+    fn rightmostOf(@box) {
+      return box[2]
+    }
+@(feature_tree = false)
+    fn highestOf(@box) {
+      return box[3]
+    }
+    return [
+      min(map(edges, f = eachBox)) - cut.radius,
+      min(map(edges, f = lowestOf)) - cut.radius,
+      max(map(edges, f = rightmostOf)) + cut.radius,
+      max(map(edges, f = highestOf)) + cut.radius
+    ]
+  }
+  boxes = map(cutouts, f = eachCut)
+@(feature_tree = false)
+  fn each(@i) {
+    cut = cutouts[i]
+    isClear = isInside(cut.corners[0], outline = outline) & !isTouching(cut.corners, other = outline, reach = cut.radius)
+    assertIs(isClear, error = "Cutout reaches an edge or a relief of the flat pattern: move it, or make it smaller")
+@(feature_tree = false)
+    fn isApartFrom(@k, accum) {
+      other = cutouts[k]
+      box = boxes[i]
+      next = boxes[k]
+      return if !accum | box[2] < next[0] | next[2] < box[0] | box[3] < next[1] | next[3] < box[1] {
+        accum
+      } else {
+        !isTouching(cut.corners, other = other.corners, reach = cut.radius + other.radius) & !isInside(cut.corners[0], outline = other.corners) & !isInside(other.corners[0], outline = cut.corners)
+      }
+    }
+    isApart = reduce([i + 1 ..< countOf(cutouts)], initial = true, f = isApartFrom)
+    assertIs(isApart, error = "Cutouts overlap: leave metal between them")
+    return cut
+  }
+  return map([0 ..< countOf(cutouts)], f = each)
 }
 
 /// The flat blank as numbers: its `outline`, its `cutouts` and its `bends`, for a nesting or an export of your own.
@@ -2719,32 +2688,27 @@ export fn flatProfile(@sheet) {
   outline = unfolded(sheet)
   bare = laidOut(sheet)
   placed = placePanels(bare, folds = flatFolds(bare))
+@(feature_tree = false)
+  fn eachCut(@cut) {
+    checked = checkCutout(bare, cut = cut)
+@(feature_tree = false)
+    fn eachCorner(@corner) {
+      point = pointIn(
+        placed[cut.panel].frame,
+        x = corner[0],
+        y = corner[1],
+        z = 0mm,
+      )
+      return [point[0], point[1]]
+    }
+    return {
+      corners = map(checked.corners, f = eachCorner),
+      radius = checked.radius
+    }
+  }
   return {
     outline = outline,
-    cutouts = checkWebs(
-      map(
-        sheet.cutouts,
-        f = fn(@cut) {
-          checked = checkCutout(bare, cut = cut)
-          return {
-            corners = map(
-              checked.corners,
-              f = fn(@corner) {
-                point = pointIn(
-                  placed[cut.panel].frame,
-                  x = corner[0],
-                  y = corner[1],
-                  z = 0mm,
-                )
-                return [point[0], point[1]]
-              },
-            ),
-            radius = checked.radius
-          }
-        },
-      ),
-      outline = outline,
-    ),
+    cutouts = checkWebs(map(sheet.cutouts, f = eachCut), outline = outline),
     bends = bendTable(sheet)
   }
 }
@@ -2757,17 +2721,18 @@ export fn flatProfile(@sheet) {
 ///   |> sheetMetal::flatPattern()
 ///   |> extrude(length = 1mm)
 /// ```
+@(feature_tree = false)
 export fn flatPattern(@sheet): Sketch {
   profile = flatProfile(sheet)
-  tools = map(
-    profile.cutouts,
-    f = fn(@cut) {
-      return toolOf(cut.corners, radius = cut.radius)
-    },
-  )
+@(feature_tree = false)
+  fn eachCut(@cut) {
+    return toolOf(cut.corners, radius = cut.radius)
+  }
+  tools = map(profile.cutouts, f = eachCut)
   return piercedFace(XY, outline = polygonOutline(profile.outline), holes = tools)
 }
 
+@(feature_tree = false)
 fn bendBody(@sheet, index, placed) {
   panel = sheet.panels[index]
   trims = bendTrims(sheet, index = index)
@@ -2791,108 +2756,107 @@ fn bendBody(@sheet, index, placed) {
 }
 
 // Panels joined by bends that are still flat are one plate. This is the first panel of the plate of each panel.
+@(feature_tree = false)
 fn platesOf(@sheet, folds) {
-  return reduce(
-    [0 ..< count(sheet.panels)],
-    initial = [],
-    f = fn(@i, accum) {
-      return push(
-        accum,
-        item =         if sheet.panels[i].parent < 0 | folds[i] > 0 & !sheet.panels[i].isTab {
-          i
-        } else {
-          accum[sheet.panels[i].parent]
-        },
-      )
-    },
-  )
+@(feature_tree = false)
+  fn next(@i, accum) {
+    return push(
+      accum,
+      item =       if sheet.panels[i].parent < 0 | folds[i] > 0 & !sheet.panels[i].isTab {
+        i
+      } else {
+        accum[sheet.panels[i].parent]
+      },
+    )
+  }
+  return reduce([0 ..< countOf(sheet.panels)], initial = [], f = next)
 }
 
 // Cutouts of one plate, in the frame of its first panel
+@(feature_tree = false)
 fn cutsOf(@cutouts, sheet, placed, plates, index) {
   home = placed[index].frame
-  return reduce(
-    cutouts,
-    initial = [],
-    f = fn(@cut, accum) {
-      return if plates[cut.panel] == index {
-        push(
-          accum,
-          item = {
-            radius = cut.radius,
-            corners = map(
-              cut.corners,
-              f = fn(@corner) {
-                point = pointIn(
-                  placed[cut.panel].frame,
-                  x = corner[0],
-                  y = corner[1],
-                  z = 0mm,
-                )
-                away = between(home.origin, b = point)
-                return [
-                  dotted(away, v = home.x) * 1mm,
-                  dotted(away, v = home.y) * 1mm
-                ]
-              },
-            )
-          },
-        )
-      } else {
-        accum
-      }
-    },
-  )
+  // From the frame of a flat flange to the one of its plate
+@(feature_tree = false)
+  fn moved(@cut) {
+    host = placed[cut.panel].frame
+@(feature_tree = false)
+    fn eachCorner(@corner) {
+      point = pointIn(
+        host,
+        x = corner[0],
+        y = corner[1],
+        z = 0mm,
+      )
+      away = between(home.origin, b = point)
+      return [
+        dotted(away, v = home.x) * 1mm,
+        dotted(away, v = home.y) * 1mm
+      ]
+    }
+    return {
+      radius = cut.radius,
+      corners = map(cut.corners, f = eachCorner)
+    }
+  }
+@(feature_tree = false)
+  fn eachCut(@cut): [any] {
+    return if cut.panel == index {
+      [cut]
+    } else if plates[cut.panel] == index {
+      [moved(cut)]
+    } else {
+      []
+    }
+  }
+  return flatten(map(cutouts, f = eachCut))
 }
 
+@(feature_tree = false)
 fn foldedBody(@sheet, cutouts, folds) {
   placed = placePanels(sheet, folds = folds)
   plates = platesOf(sheet, folds = folds)
   outlines = flatFlanges(sheet, folds = folds)
-  bodies = reduce(
-    [0 ..< count(placed)],
-    initial = [],
-    f = fn(@i, accum) {
-      panel = sheet.panels[i]
-      carried = reduce(
-        plates,
-        initial = 0,
-        f = fn(@plate, accum) {
-          return if plate == i {
-            accum + 1
-          } else {
-            accum
-          }
-        },
-      )
-      withPanel = if plates[i] != i | panel.height == 0mm & carried == 1 {
+@(feature_tree = false)
+  fn next(@i, accum) {
+    panel = sheet.panels[i]
+@(feature_tree = false)
+    fn nextPlate(@plate, accum) {
+      return if plate == i {
+        accum + 1
+      } else {
         accum
-      } else {
-        push(
-          accum,
-          item = panelBody(
-            sheet,
-            cuts = cutsOf(
-              cutouts,
-              sheet = sheet,
-              placed = placed,
-              plates = plates,
-              index = i,
-            ),
+      }
+    }
+    carried = reduce(plates, initial = 0, f = nextPlate)
+    withPanel = if plates[i] != i | panel.height == 0mm & carried == 1 {
+      accum
+    } else {
+      push(
+        accum,
+        item = panelBody(
+          sheet,
+          cuts = cutsOf(
+            cutouts,
+            sheet = sheet,
+            placed = placed,
+            plates = plates,
             index = i,
-            frame = placed[i].frame,
-            outlines = outlines,
           ),
-        )
-      }
-      return if plates[i] != i | panel.parent < 0 {
-        withPanel
-      } else {
-        push(withPanel, item = bendBody(sheet, index = i, placed = placed[i]))
-      }
-    },
-  )
-  return if count(bodies) > 1 {
+          index = i,
+          frame = placed[i].frame,
+          outlines = outlines,
+        ),
+      )
+    }
+    return if plates[i] != i | panel.parent < 0 {
+      withPanel
+    } else {
+      push(withPanel, item = bendBody(sheet, index = i, placed = placed[i]))
+    }
+  }
+  bodies = reduce([0 ..< countOf(placed)], initial = [], f = next)
+  return if countOf(bodies) > 1 {
     union(bodies)
   } else {
     bodies[0]
@@ -2910,8 +2874,9 @@ fn foldedBody(@sheet, cutouts, folds) {
 ///   |> sheetMetal::flange(name = "front", side = sheetMetal::Side::Bottom, length = 20mm)
 ///   |> sheetMetal::form(fold = 0.75, inSequence = true)
 /// ```
+@(feature_tree = false)
 export fn form(@sheet, fold?: number(_) = 1, inSequence?: bool = false): Solid {
-  isPyramid = count(sheet.pyramids) > 0
+  isPyramid = countOf(sheet.pyramids) > 0
   assertIs(!(isPyramid & inSequence), error = "The ridges of a pyramid close together: leave inSequence out")
   folds = foldsOf(sheet, fold = fold, inSequence = inSequence)
   return if fold < smallestFold {

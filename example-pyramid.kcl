@@ -1,5 +1,7 @@
 // Example: a five-sided peak folded from one flat fan, in four stages.
 @settings(defaultLengthUnit = mm, kclVersion = 3.0)
+// The flat profiles use the older sketch functions, for speed.
+@diagnostics(allow = [deprecated])
 
 import "sheetmetal.kcl" as sheetMetal
 

@@ -1,5 +1,7 @@
 // Example: a gutter bent one bend after another, as on a press brake.
 @settings(defaultLengthUnit = mm, kclVersion = 3.0)
+// The flat profiles use the older sketch functions, for speed.
+@diagnostics(allow = [deprecated])
 
 import "sheetmetal.kcl" as sheetMetal
 

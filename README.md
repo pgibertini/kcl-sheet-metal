@@ -7,6 +7,8 @@ the finished part, its flat blank, the table of its bends and every state in bet
 
 ```kcl
 @settings(defaultLengthUnit = mm, kclVersion = 3.0)
+// The flat profiles use the older sketch functions, for speed.
+@diagnostics(allow = [deprecated])
 
 import "sheetmetal.kcl" as sheetMetal
 
@@ -135,6 +137,9 @@ They follow the general guidelines of [Protolabs](https://www.protolabs.com/serv
 and [Xometry](https://xometry.pro/en/articles/sheet-metal-bending-design-tips/). Your shop may ask for more.
 
 ## Large models
+
+Flat profiles are drawn with `startProfile`, faster than a `sketch` block for a plate with many holes. Zoo marks
+that function as deprecated: `@diagnostics(allow = [deprecated])`, in the file you open, hides the warnings.
 
 `form` checks the flat blank of a part each time it folds it, which costs about as much as the folding. When a model already
 draws `flatPattern` elsewhere, skip the repeated check with `material(..., isChecked = false)`.
