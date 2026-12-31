@@ -2060,7 +2060,7 @@ fn bendStrip(@hinge, section, thickness, width) {
     inside = arc(start = insideArc.start, end = insideArc.end, center = section.center)
   }
   bend = extrude(region(segments = [profile.root, profile.outsideLead]), length = width)
-  hide(profile)
+  delete(profile)
   return bend
 }
 
